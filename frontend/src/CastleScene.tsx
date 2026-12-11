@@ -13,17 +13,31 @@ const petals = [
   { position: 75, size: 7, drift: -27, duration: 16, delay: -6 },
 ];
 
-export default function CastleScene() {
+export default function CastleScene({
+  christmas = false,
+  motionScope = "首页",
+}: {
+  christmas?: boolean;
+  motionScope?: string;
+}) {
   const [paused, setPaused] = useState(false);
   return (
     <>
       <picture className="castle-art" aria-hidden="true">
         <source
           media="(max-width: 767px)"
-          srcSet="/images/strawberry-castle-mobile.webp"
+          srcSet={
+            christmas
+              ? "/images/christmas-town-mobile.webp"
+              : "/images/strawberry-castle-mobile.webp"
+          }
         />
         <img
-          src="/images/strawberry-castle.webp"
+          src={
+            christmas
+              ? "/images/christmas-town.webp"
+              : "/images/strawberry-castle.webp"
+          }
           width={1536}
           height={1024}
           alt=""
@@ -34,17 +48,21 @@ export default function CastleScene() {
         className={`castle-magic${paused ? " is-paused" : ""}`}
         aria-hidden="true"
       >
-        <div className="castle-orbit" />
-        <div className="castle-lantern castle-lantern-near">
-          <i />
-        </div>
-        <div className="castle-lantern castle-lantern-far">
-          <i />
-        </div>
-        <Key weight="duotone" className="castle-key" />
-        <Sparkle weight="fill" className="castle-sparkle" />
-        <Sparkle weight="fill" className="castle-sparkle-small" />
-        <div className="castle-stardust" />
+        {!christmas && (
+          <>
+            <div className="castle-orbit" />
+            <div className="castle-lantern castle-lantern-near">
+              <i />
+            </div>
+            <div className="castle-lantern castle-lantern-far">
+              <i />
+            </div>
+            <Key weight="duotone" className="castle-key" />
+            <Sparkle weight="fill" className="castle-sparkle" />
+            <Sparkle weight="fill" className="castle-sparkle-small" />
+            <div className="castle-stardust" />
+          </>
+        )}
         {petals.map(({ position, size, drift, duration, delay }) => (
           <span
             key={position}
@@ -52,7 +70,7 @@ export default function CastleScene() {
             style={
               {
                 left: `${position}%`,
-                "--petal-size": `${size}px`,
+                "--petal-size": `${christmas ? size / 2 : size}px`,
                 "--petal-drift": `${drift}px`,
                 animationDuration: `${duration}s`,
                 animationDelay: `${delay}s`,
@@ -64,7 +82,7 @@ export default function CastleScene() {
       <button
         type="button"
         className="castle-motion"
-        aria-label={paused ? "播放首页动效" : "暂停首页动效"}
+        aria-label={`${paused ? "播放" : "暂停"}${motionScope}动效`}
         onClick={() => setPaused((value) => !value)}
       >
         {paused ? (

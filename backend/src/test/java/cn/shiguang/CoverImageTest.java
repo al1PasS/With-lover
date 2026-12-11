@@ -23,6 +23,7 @@ class CoverImageTest {
  @MockitoBean SiteSettingRepository settings;
  @MockitoBean PrivacyService privacy;
  @MockitoBean AccountRepository accounts;
+ @MockitoBean CoverHistory covers;
 
  @Test void imageUsesBinaryResponseAndConditionalCache() throws Exception {
   when(settings.findById("cover")).thenReturn(Optional.of(new SiteSetting("cover","\"data:image/webp;base64,AQID\"","admin")));

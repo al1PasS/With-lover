@@ -27,9 +27,9 @@ test("loads a memory before requesting the timeline and can cancel the detail", 
         },
       });
     }
-    if (path === "/memories") {
+    if (path === "/memories/cards") {
       listRequests++;
-      return route.fulfill({ json: [] });
+      return route.fulfill({ json: { items: [], hasMore: false } });
     }
     const responses: Record<string, unknown> = {
       "/auth/me": { name: "当前成员", role: "MEMBER" },

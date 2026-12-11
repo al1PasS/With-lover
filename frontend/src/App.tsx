@@ -1,5 +1,8 @@
 import CastleScene from "./CastleScene";
+import CoverHistory, { readDemoCover, replaceDemoCover } from "./CoverHistory";
+import { ChristmasInvite, ChristmasPage, isChristmasSeason } from "./Christmas";
 import PostInteractions from "./PostInteractions";
+import TimelineFeed, { type TimelineCache } from "./TimelineFeed";
 import {
   Members,
   demoIdentity,
@@ -66,7 +69,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 import { demoMemories, demoAnniversaries } from "./demo";
 import { nextLunarBirthday, today } from "./dates";
-import type { components } from "./api/schema";
+import type { components, paths } from "./api/schema";
 import { request, resetCsrf } from "./api/client";
 import {
   defaultPrivacy,
@@ -84,6 +87,8 @@ import {
   preparePhoto,
 } from "./imageUpload";
 type RecentMemory = components["schemas"]["RecentMemory"];
+type MemoryNeighbors =
+  paths["/memories/{id}/neighbors"]["get"]["responses"][200]["content"]["application/json"];
 
 const AlbumsPage = lazy(() => import("./Albums"));
 
@@ -101,7 +106,6 @@ const privacyModules = [
   ["places", "足迹", "展示管理员发布的城市长卷"],
 ] as const;
 const demo = import.meta.env.VITE_DEMO !== "false";
-const bundledCover = "/images/cover.webp";
 function LoadingBlock({ className = "" }: { className?: string }) {
   return <span className={`loading-block ${className}`} aria-hidden="true" />;
 }
@@ -165,17 +169,8 @@ function AnniversaryLoadingCards() {
     </>
   );
 }
-function decodeCover(raw: string | null | undefined) {
-  if (!raw) return bundledCover;
-  try {
-    const value = JSON.parse(raw);
-    return typeof value === "string" && value ? value : bundledCover;
-  } catch {
-    return bundledCover;
-  }
-}
 function initialCover() {
-  return demo ? decodeCover(localStorage.getItem("shiguang:cover")) : "";
+  return demo ? readDemoCover().current : "";
 }
 function demoPrivacy() {
   try {
@@ -187,6 +182,8 @@ function demoPrivacy() {
 }
 export default function App() {
   const [recentMemories, setRecentMemories] = useState<RecentMemory[]>([]);
+  const [timelineRevision, refreshTimeline] = useState(0);
+  const timelineCache = useRef<TimelineCache>(new Map());
   const [memoryOrder, setMemoryOrder] = useState<string[]>([]);
   const [homeMemoryId, setHomeMemoryId] = useState<string | null>(null);
   const [loginHint, setLoginHint] = useState("");
@@ -287,6 +284,7 @@ export default function App() {
     resourceLoads.current.clear();
     readyResources.current.clear();
     failedResources.current.clear();
+    timelineCache.current = new Map();
     setRecentMemories([]);
     setMemoryOrder([]);
     setHomeMemoryId(null);
@@ -339,15 +337,31 @@ export default function App() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const { pathname } = location;
+  const christmasHome = pathname === "/" && isChristmasSeason();
   const q = params.get("q") || "",
     tag = params.get("tag") || "烟火日常";
+  const timelineKey = JSON.stringify([user, tag, q, timelineRevision]);
   const activityId = user ? params.get("activity") : null;
+  const canSeeTimeline = Boolean(user) || visitorCanView(privacy, "timeline");
+  const timelineDetail =
+    loaded && pathname === "/timeline" && canSeeTimeline
+      ? params.get("memory") || activityId
+      : null;
   const homeCanShowMemories =
     Boolean(user) ||
     (visitorCanView(privacy, "home") && visitorCanView(privacy, "timeline"));
   const homeDetail = pathname === "/" && homeCanShowMemories ? homeMemoryId : null;
-  const memoryTarget = pathname === "/timeline" ? activityId : homeDetail;
-  const detailKey = JSON.stringify([location.key, memoryTarget, user]);
+  const memoryTarget = timelineDetail || homeDetail;
+  const detailKey = JSON.stringify([pathname, memoryTarget, user]);
+  const neighborRequest = useRef<AbortController | null>(null);
+  const [stepping, setStepping] = useState(false);
+  useEffect(() => {
+    setStepping(false);
+    return () => {
+      neighborRequest.current?.abort();
+      neighborRequest.current = null;
+    };
+  }, [detailKey]);
   const [activityMemory, setActivityMemory] = useState<{
     key: string;
     status: "loading" | "done" | "error";
@@ -490,12 +504,7 @@ export default function App() {
     const prefix = user ? "" : "/public";
     if (pathname === "/" && homeCanShowMemories) wanted.add("memories/recent");
     if (homeDetail) wanted.add("memories/order");
-    if (
-      (pathname === "/admin" ||
-        (pathname === "/timeline" && !memoryLoading)) &&
-      (user || visitorCanView(privacy, "timeline"))
-    )
-      wanted.add("memories");
+    if (pathname === "/admin" && user) wanted.add("memories");
     if (pathname === "/admin" && user) wanted.add("trash");
     if (
       ["/", "/anniversaries"].includes(pathname) &&
@@ -574,10 +583,15 @@ export default function App() {
         });
     }
     updateResourceLoading();
-  }, [loaded, pathname, privacy, user, location.key, resourceRetry, memoryLoading, homeDetail, homeCanShowMemories]);
+  }, [loaded, pathname, privacy, user, location.key, resourceRetry, homeDetail, homeCanShowMemories]);
   function invalidateResources(...resources: Resource[]) {
     for (const resource of resources) cancelResource(resource);
     setResourceRetry((value) => value + 1);
+  }
+  function invalidateMemories() {
+    invalidateResources("memories/recent", "memories/order", "memories", "trash");
+    timelineCache.current = new Map();
+    refreshTimeline((n) => n + 1);
   }
   function retryResources() {
     failedResources.current.clear();
@@ -685,7 +699,7 @@ export default function App() {
       if (generation !== loadGeneration.current) return;
       const raw = JSON.stringify(data);
       if (demo) {
-        localStorage.setItem("shiguang:cover", raw);
+        if (!replaceDemoCover(data)) return;
         demoActivity(
           "cover",
           "cover",
@@ -700,7 +714,7 @@ export default function App() {
           body: JSON.stringify({ value: raw }),
         });
       if (generation !== loadGeneration.current) return;
-      setCoverImage(data);
+      setCoverImage(demo ? data : `/api/v1/media/cover?updated=${Date.now()}`);
       setNotice("新的封面已经换好啦");
     } catch (e) {
       if (generation === loadGeneration.current)
@@ -828,7 +842,7 @@ export default function App() {
           editing ? "修改了回忆" : "新增了回忆",
           `/timeline?activity=${saved.id}`,
         );
-      if (!demo) invalidateResources("memories/recent", "memories/order", "memories", "trash");
+      if (!demo) invalidateMemories();
       setMemories((prev) => [saved, ...prev.filter((x) => x.id !== saved.id)]);
       setModal(null);
       setNotice(m.published ? "这一刻，已经好好收藏" : "草稿已保存");
@@ -845,7 +859,7 @@ export default function App() {
           restore ? "/trash/" + m.id + "/restore" : "/memories/" + m.id,
           { method: restore ? "POST" : "DELETE" },
         );
-      if (!demo) invalidateResources("memories/recent", "memories/order", "memories", "trash");
+      if (!demo) invalidateMemories();
       setMemories((prev) =>
         prev.map((x) => (x.id === m.id ? { ...x, deleted: !restore } : x)),
       );
@@ -1084,32 +1098,72 @@ export default function App() {
       {action}
     </div>
   );
-  function stepMemory(direction: -1 | 1) {
+  function showTimelineMemory(id: string) {
+    const next = new URLSearchParams(params);
+    next.set("memory", id);
+    next.delete("activity");
+    setParams(next, { replace: true, preventScrollReset: true });
+  }
+  function closeMemory() {
+    neighborRequest.current?.abort();
+    neighborRequest.current = null;
+    setStepping(false);
+    setSelected(null);
+    if (homeDetail) setHomeMemoryId(null);
+    else if (timelineDetail) {
+      const next = new URLSearchParams(params);
+      next.delete("activity");
+      next.delete("memory");
+      setParams(next, { replace: true, preventScrollReset: true });
+    }
+  }
+  async function stepMemory(direction: -1 | 1) {
     if (!selected) return;
+    if (!demo && timelineDetail) {
+      if (neighborRequest.current) return;
+      const controller = new AbortController();
+      neighborRequest.current = controller;
+      setStepping(true);
+      try {
+        const result = await request<MemoryNeighbors>(
+          `${user ? "" : "/public"}/memories/${encodeURIComponent(selected.id)}/neighbors`,
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted) return;
+        const id = direction < 0 ? result.previous : result.next;
+        if (id !== selected.id) showTimelineMemory(id);
+      } catch (e) {
+        if (!controller.signal.aborted) setNotice((e as Error).message);
+      } finally {
+        if (neighborRequest.current === controller) {
+          neighborRequest.current = null;
+          setStepping(false);
+        }
+      }
+      return;
+    }
     const ids = homeDetail ? memoryOrder : visible.map((m) => m.id);
     if (!ids.length) return;
     const index = ids.indexOf(selected.id);
     const next = (index + direction + ids.length) % ids.length;
     if (homeDetail) setHomeMemoryId(ids[next]);
+    else if (timelineDetail) showTimelineMemory(ids[next]);
     else setSelected(visible[next]);
   }
 
-  function card(m: Memory | RecentMemory, i: number) {
+  function card(m: Memory | RecentMemory) {
     const isPreview = "summary" in m;
     const image = isPreview ? m.thumbnail : m.image;
     const open = () => {
-      if (isPreview) setHomeMemoryId(m.id);
+      if (isPreview && pathname === "/timeline") showTimelineMemory(m.id);
+      else if (isPreview) setHomeMemoryId(m.id);
       else setSelected(m);
     };
     return (
-      <article
-        className="memory-card"
-        key={m.id}
-        style={{ animationDelay: `${i * 60}ms` }}
-      >
+      <article className="memory-card" key={m.id}>
         <button className="photo-button" onClick={open}>
           {image ? (
-            <img src={image} alt={m.title} loading="lazy" />
+            <img src={image} alt={m.title} loading="lazy" decoding="async" />
           ) : (
             <div className="no-photo">
               <Notebook size={44} />
@@ -1147,6 +1201,13 @@ export default function App() {
       </article>
     );
   }
+  const emptyTimeline = (
+    <div className="empty">
+      <Notebook size={42} />
+      <h2>这里还没有回忆</h2>
+      <p>换个关键词，或记下今天的故事。</p>
+    </div>
+  );
   return (
     <Members.Provider value={members}>
       <header className="site-header">
@@ -1234,7 +1295,11 @@ export default function App() {
         data-testid="background-audio"
         aria-hidden="true"
       />
-      <main>
+      <main
+        className={christmasHome && loaded && (user || visitorCanView(privacy, "home"))
+          ? "christmas-home"
+          : undefined}
+      >
         <ActivityCenter
           user={user}
           home={pathname === "/"}
@@ -1261,8 +1326,8 @@ export default function App() {
             {pathname === "/" &&
               (user || visitorCanView(privacy, "home") ? (
                 <>
-                  <section className="hero castle-hero">
-                    <CastleScene />
+                  <section className={`hero castle-hero${christmasHome ? " christmas-hero" : ""}`}>
+                    <CastleScene christmas={christmasHome} />
                     <div className="hero-copy">
                       <div className="couple-label">
                         <span className="avatar">晴</span>
@@ -1310,7 +1375,9 @@ export default function App() {
                           />
                         )}
                         <div className="photo-caption">
-                          <span>和你一起，哪里都是好天气。</span>
+                          <span>
+                            {christmasHome ? "和你一起看灯。" : "和你一起，哪里都是好天气。"}
+                          </span>
                           {user ? (
                             <label
                               className="cover-change"
@@ -1346,8 +1413,10 @@ export default function App() {
                           )}
                         </div>
                       </div>
+                      {user && <CoverHistory />}
                     </div>
                   </section>
+                  {christmasHome && <ChristmasInvite />}
                   {user && <div ref={setActivityHome} />}
                   <section className="world-menu castle-rooms" aria-label="我们的小功能">
                     <Link to="/records" className="world-menu-main">
@@ -1469,8 +1538,17 @@ export default function App() {
                   onLogin={() => setModal("login")}
                 />
               ))}
+            {pathname === "/christmas" &&
+              (user || visitorCanView(privacy, "home") ? (
+                <ChristmasPage />
+              ) : (
+                <VisitorGate
+                  title="冬日来信，登录后一起拆开"
+                  onLogin={() => setModal("login")}
+                />
+              ))}
             {pathname === "/timeline" &&
-              (user || visitorCanView(privacy, "timeline") ? (
+              (canSeeTimeline ? (
                 <>
                   {sectionHead(
                     "时光有迹，喜欢有声。",
@@ -1504,19 +1582,23 @@ export default function App() {
                       />
                     </label>
                   </div>
-                  <div className="timeline-grid">
-                    {memoriesLoading ? (
-                      <MemoryLoadingCards count={4} />
-                    ) : (
-                      filtered.map(card)
-                    )}
-                  </div>
-                  {!memoriesLoading && filtered.length === 0 && (
-                    <div className="empty">
-                      <Notebook size={42} />
-                      <h2>这里还没有回忆</h2>
-                      <p>换个关键词，或记下今天的故事。</p>
-                    </div>
+                  {demo ? (
+                    filtered.length ? (
+                      <div className="timeline-grid">{filtered.map(card)}</div>
+                    ) : emptyTimeline
+                  ) : (
+                    <TimelineFeed
+                      key={timelineKey}
+                      cacheKey={timelineKey}
+                      cache={timelineCache.current}
+                      guest={!user}
+                      tag={tag}
+                      query={q}
+                      defer={Boolean(activityId && memoryLoading)}
+                      renderCard={card}
+                      skeleton={<MemoryLoadingCards count={4} />}
+                      empty={emptyTimeline}
+                    />
                   )}
                 </>
               ) : (
@@ -1914,6 +1996,7 @@ export default function App() {
             {![
               "/",
               "/timeline",
+              "/christmas",
               "/albums",
               "/places",
               "/admin",
@@ -2349,15 +2432,7 @@ export default function App() {
       <Dialog.Root
         open={!!selected || memoryLoading || Boolean(memoryError)}
         onOpenChange={(o) => {
-          if (!o) {
-            setSelected(null);
-            if (homeDetail) setHomeMemoryId(null);
-            else if (memoryTarget) {
-              const next = new URLSearchParams(params);
-              next.delete("activity");
-              setParams(next, { replace: true, preventScrollReset: true });
-            }
-          }
+          if (!o) closeMemory();
         }}
       >
         <Dialog.Portal>
@@ -2366,7 +2441,7 @@ export default function App() {
             <Dialog.Close className="close" aria-label="关闭回忆">
               <X />
             </Dialog.Close>
-            {!selected && (
+            {(!selected || memoryLoading) && (
               <div className="detail-body" aria-busy={memoryLoading}>
                 <Dialog.Title>
                   {memoryLoading ? "正在打开回忆…" : "暂时打不开回忆"}
@@ -2388,7 +2463,7 @@ export default function App() {
                 )}
               </div>
             )}
-            {selected && (
+            {selected && !memoryLoading && (
               <>
                 {selected.image && (
                   <img
@@ -2428,7 +2503,7 @@ export default function App() {
                   )}
                   <div className="detail-controls">
                     <button
-                      disabled={Boolean(homeDetail) && !memoryOrder.length}
+                      disabled={stepping || (Boolean(homeDetail) && !memoryOrder.length)}
                       onClick={() => stepMemory(-1)}
                     >
                       <ArrowLeft />
@@ -2438,15 +2513,14 @@ export default function App() {
                       <button
                         onClick={() => {
                           openEdit(selected);
-                          setHomeMemoryId(null);
-                          setSelected(null);
+                          closeMemory();
                         }}
                       >
                         编辑回忆
                       </button>
                     )}
                     <button
-                      disabled={Boolean(homeDetail) && !memoryOrder.length}
+                      disabled={stepping || (Boolean(homeDetail) && !memoryOrder.length)}
                       onClick={() => stepMemory(1)}
                     >
                       下一篇

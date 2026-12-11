@@ -1,0 +1,5 @@
+CREATE TABLE cover_history (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    replaced_at TIMESTAMPTZ NOT NULL,
+    image_value TEXT
+);

@@ -48,6 +48,35 @@ class SharedFeaturesIntegrationTest {
         return json.readTree(action.andReturn().getResponse().getContentAsByteArray());
     }
 
+    @Test @Transactional void archivesReplacedCoversForBothMembersOnly() throws Exception {
+        String settings = "/api/v1/settings/cover";
+        String history = settings + "/history";
+        String first = json.writeValueAsString("data:image/png;base64,AQID");
+        String second = json.writeValueAsString("data:image/png;base64,BAUG");
+        mvc.perform(put(settings).with(one).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsString(Map.of("value", first)))).andExpect(status().isOk());
+        mvc.perform(put(settings).with(two).contentType("application/json")
+            .content(json.writeValueAsString(Map.of("value", second)))).andExpect(status().isForbidden());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(settings).with(two).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("value", second)))).andExpect(status().isOk());
+        }
+        var archive = body(mvc.perform(get(history).with(one)).andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "private, no-store"))
+            .andExpect(jsonPath("$.entries.length()").value(2)));
+        assertFalse(archive.toString().contains("base64"));
+        String previous = archive.at("/entries/0/imageUrl").asText();
+        String original = archive.at("/entries/1/imageUrl").asText();
+        mvc.perform(get(history)).andExpect(status().isUnauthorized());
+        mvc.perform(get(previous)).andExpect(status().isUnauthorized());
+        assertTrue(mvc.perform(get(previous.replace("/v1/", "/v1/public/"))).andReturn().getResponse().getStatus() >= 400);
+        mvc.perform(get("/api/v1/media/cover/history/0").with(two)).andExpect(status().isNotFound());
+        mvc.perform(get(previous).with(two)).andExpect(status().isOk()).andExpect(content().bytes(new byte[]{1,2,3}))
+            .andExpect(header().string("Cache-Control", "private, no-store"));
+        mvc.perform(get(original).with(two)).andExpect(status().isFound()).andExpect(redirectedUrl("/images/cover.webp"));
+        mvc.perform(get("/api/v1/media/cover").with(one)).andExpect(content().bytes(new byte[]{4,5,6}));
+    }
+
     @Test @Transactional void keepsAuthorAndPublicationTimeThroughEditsAndAccountRename() throws Exception {
         var input=json.createObjectNode();
         input.put("title","测试回忆").put("body","合成正文").put("date","2020-01-01").put("city","").put("tag","烟火日常")
@@ -101,6 +130,21 @@ class SharedFeaturesIntegrationTest {
         assertFalse(guest.toString().contains("private body"));
         assertFalse(guest.get(0).has("authorId"));
         assertFalse(guest.get(0).has("publishedAt"));
+        var cards = body(mvc.perform(get("/api/v1/memories/cards").with(one).param("tag", "test").param("page", "3")
+            .param("q", "private body")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].id").value(ids.get(0).toString()))
+            .andExpect(jsonPath("$.hasMore").value(false)));
+        assertFalse(cards.toString().contains("base64"));
+        mvc.perform(get("/api/v1/public/memories/cards").param("tag", "test").param("q", "private body"))
+            .andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get("/api/v1/public/memories/cards").param("tag", "test").param("q", "public excerpt"))
+            .andExpect(jsonPath("$.items.length()").value(8)).andExpect(jsonPath("$.hasMore").value(true))
+            .andExpect(jsonPath("$.items[0].id").value(ids.get(22).toString()))
+            .andExpect(jsonPath("$.items[0].authorId").doesNotExist());
+        mvc.perform(get("/api/v1/public/memories/" + ids.get(22) + "/neighbors"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.previous").value(ids.get(0).toString()))
+            .andExpect(jsonPath("$.next").value(ids.get(21).toString()));
+        mvc.perform(get("/api/v1/public/memories/" + ids.get(24) + "/neighbors")).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/memories/order").with(one)).andExpect(jsonPath("$.length()").value(24));
         mvc.perform(get("/api/v1/public/memories/order")).andExpect(jsonPath("$[0]").value(ids.get(22).toString()));
         String privateImage = member.get(0).get("thumbnail").asText();

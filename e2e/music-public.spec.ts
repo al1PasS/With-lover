@@ -208,6 +208,8 @@ async function mockMusic(
       return reply(route, {
         json: { items: [], unread: 0, latestId: 0, nextCursor: null },
       });
+    if (path === "/public/memories/cards" || path === "/memories/cards")
+      return reply(route, { json: { items: [], hasMore: false } });
     if (
       [
         "/memories",

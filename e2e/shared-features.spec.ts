@@ -203,8 +203,14 @@ test("home loads two previews, fetches one full memory on demand and refreshes a
     await expect(page.locator(".recent")).toContainText(`${title} 已编辑`);
     expect(requests).not.toContain("/api/v1/memories");
     await page.getByRole("link", { name: "全部回忆" }).click();
-    await expect(page.locator(".timeline-grid .text-title")).toHaveCount(24);
-    expect(requests).toContain("/api/v1/memories");
+    const titles = page.locator(".timeline-grid .text-title");
+    await expect(titles).toHaveCount(8);
+    for (const count of [16, 24]) {
+      await page.locator(".timeline-more").scrollIntoViewIfNeeded();
+      await expect(titles).toHaveCount(count);
+    }
+    expect(requests.filter((url) => url.startsWith("/api/v1/memories/cards?") && url.includes("page="))).toHaveLength(3);
+    expect(requests).not.toContain("/api/v1/memories");
   } finally {
     for (const id of ids) await page.request.delete(`/api/v1/memories/${id}`, { headers });
   }

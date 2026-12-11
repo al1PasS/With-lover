@@ -625,7 +625,7 @@ test("route-scoped loading, direct activity link and history navigation do not d
     /activity-focus/,
   );
   expect(listCalls(api)).toHaveLength(1);
-  for (const path of ["/memories", "/trash", "/anniversaries"])
+  for (const path of ["/memories/cards", "/memories", "/trash", "/anniversaries"])
     expect(listCalls(api, path)).toHaveLength(0);
   await page
     .getByRole("link", { name: "时光", exact: true })
@@ -633,7 +633,7 @@ test("route-scoped loading, direct activity link and history navigation do not d
     .first()
     .click();
   await expect(page).toHaveURL(/\/timeline$/);
-  await expect.poll(() => listCalls(api, "/memories").length).toBe(1);
+  await expect.poll(() => listCalls(api, "/memories/cards").length).toBe(1);
   expect(listCalls(api, "/trash")).toHaveLength(0);
   expect(listCalls(api, "/anniversaries")).toHaveLength(0);
   await page.goBack();
@@ -645,7 +645,7 @@ test("route-scoped loading, direct activity link and history navigation do not d
   );
   await page.goForward();
   await expect(page).toHaveURL(/\/timeline$/);
-  expect(listCalls(api, "/memories")).toHaveLength(1);
+  expect(listCalls(api, "/memories/cards")).toHaveLength(1);
 });
 
 test("late private list response cannot repopulate footprints after logout", async ({

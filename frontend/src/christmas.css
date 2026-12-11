@@ -1,0 +1,431 @@
+.christmas-home,
+.christmas-page,
+.christmas-letter {
+  --winter-night: #26150f;
+  --winter-cream: #fff4df;
+  --winter-gold: #f6c982;
+  --winter-berry: #8d302d;
+  --winter-outline: #f9ce866b;
+}
+
+body:has(.christmas-home, .christmas-page) {
+  background:
+    radial-gradient(ellipse at 68% 360px, #f7e1b8, transparent 690px), var(--bg);
+}
+[data-theme="dark"] body:has(.christmas-home, .christmas-page) {
+  background:
+    radial-gradient(ellipse at 68% 360px, #483023, transparent 720px), var(--bg);
+}
+.christmas-home {
+  --castle-halo: #f4e4c6;
+  --castle-rose: #f1dcd3;
+  --castle-violet: #eee2cf;
+}
+[data-theme="dark"] .christmas-home {
+  --castle-halo: #493824;
+  --castle-rose: #482e2a;
+  --castle-violet: #3f3329;
+}
+.castle-hero.christmas-hero {
+  --hero-sky: var(--winter-night);
+  --hero-text: var(--winter-cream);
+  --hero-muted: #f4dcc1;
+  --hero-accent: var(--winter-gold);
+  --hero-shade: linear-gradient(
+    90deg,
+    #231209f2 0%,
+    #231209de 31%,
+    #23120955 64%,
+    #2312090a
+  );
+  --hero-shade-mobile: linear-gradient(
+    180deg,
+    #25150ff5 0%,
+    #25150fd6 37%,
+    #25150f17 75%
+  );
+  border-color: #9b5b37;
+  box-shadow: 0 22px 48px #62341642;
+}
+.christmas-hero::after {
+  border-color: var(--winter-outline);
+}
+.christmas-hero .castle-art img {
+  object-position: center top;
+}
+.christmas-hero .avatar {
+  background: var(--winter-gold);
+  color: #462419;
+}
+.christmas-hero .avatar.second {
+  background: #f6c3ac;
+  color: #55241b;
+}
+.christmas-hero .hero-buttons .primary {
+  background: var(--winter-berry);
+  box-shadow:
+    inset 0 1px #dc9483,
+    0 6px 16px #290c07a1;
+}
+.christmas-hero .hero-photo {
+  width: min(100%, 245px);
+  padding: 8px 8px 0;
+  border: 1px solid #faf0dc;
+  border-radius: 7px;
+  background: #fff0d8;
+  color: #5e3720;
+  box-shadow:
+    0 0 0 1px #a56637,
+    0 13px 26px #240a00a8;
+  transform: rotate(-5deg);
+}
+.christmas-hero .hero-photo::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: calc(50% - 29px);
+  width: 58px;
+  height: 15px;
+  transform: rotate(6deg);
+  background: repeating-linear-gradient(
+    125deg,
+    #a93b36 0 7px,
+    #ffe9bd 7px 14px
+  );
+  opacity: 0.88;
+  pointer-events: none;
+}
+.christmas-hero .hero-photo > img,
+.christmas-hero .hero-photo-placeholder {
+  border-radius: 3px;
+  background-color: #ebd1ad;
+}
+.christmas-hero .photo-caption > svg {
+  color: var(--winter-berry);
+}
+.christmas-hero .cover-change-icon {
+  color: #792d23;
+  background: #fbe2c3;
+  border-color: #ca9773;
+}
+.christmas-hero .cover-change:is(:hover, :active) .cover-change-icon {
+  background: #f4cda4;
+}
+.christmas-hero .castle-petal::before,
+.christmas-stage .castle-petal::before {
+  height: var(--petal-size);
+  border-radius: 50%;
+  background: var(--winter-cream);
+  box-shadow: 0 0 8px var(--winter-gold);
+}
+.christmas-hero .castle-motion,
+.christmas-stage .castle-motion {
+  background: #3b2118;
+  border-color: var(--winter-outline);
+  color: var(--winter-cream);
+}
+
+.christmas-invite {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(13px, 3vw, 33px);
+  min-height: 144px;
+  margin-top: 24px;
+  padding: 20px clamp(16px, 4vw, 42px);
+  overflow: hidden;
+  color: var(--winter-cream);
+  background: linear-gradient(100deg, #662926 0%, #521f1e 46%, #361e17 100%);
+  border: 1px solid #ae7955;
+  border-radius: 16px;
+  box-shadow: 0 12px 26px #6234163b;
+}
+.christmas-invite::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--winter-outline);
+  border-radius: 11px;
+  pointer-events: none;
+}
+.christmas-invite::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 45%;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #4b211e, #4b211e61),
+    url("/images/christmas-town-mobile.webp") center 53% / cover;
+}
+.christmas-invite-stamp {
+  display: grid;
+  place-items: center;
+  width: clamp(48px, 8vw, 77px);
+  aspect-ratio: 0.9;
+  border: 2px dotted #b97947;
+  outline: 3px solid #ffeac2;
+  background: #fce4b9;
+  color: #873a27;
+  transform: rotate(-7deg);
+}
+.christmas-invite-stamp svg {
+  width: 58%;
+  height: auto;
+}
+.christmas-invite-copy {
+  display: grid;
+  gap: 3px;
+}
+.christmas-kicker {
+  color: var(--winter-gold);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+.christmas-invite-copy strong,
+.christmas-stage h1,
+.christmas-letter h2 {
+  font-family: "Songti SC", "Noto Serif CJK SC", SimSun, Georgia, serif;
+}
+.christmas-invite-copy strong {
+  font-size: clamp(26px, 4vw, 37px);
+  line-height: 1.2;
+}
+.christmas-invite-copy > span:last-child {
+  color: #ffead4;
+  font-size: 13px;
+}
+.christmas-invite-action {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--winter-outline);
+  border-radius: 99px;
+  background: #351b16ed;
+  font-size: 13px;
+}
+.christmas-invite:hover .christmas-invite-action {
+  background: var(--winter-gold);
+  color: var(--winter-night);
+}
+
+.christmas-back {
+  width: fit-content;
+  min-height: 44px;
+  margin: 2px 0 12px;
+}
+.christmas-stage {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-height: min(685px, max(550px, 66vh));
+  padding: clamp(24px, 6vw, 75px);
+  border: 1px solid #ad7953;
+  border-radius: 24px;
+  color: var(--winter-cream);
+  background: var(--winter-night);
+  box-shadow: 0 18px 46px #4825144f;
+  --hero-shade: linear-gradient(
+    90deg,
+    #21100bec 0%,
+    #21100bc1 32%,
+    #21100b26 76%
+  );
+}
+.christmas-stage .castle-art img {
+  object-position: center top;
+  filter: brightness(0.71);
+}
+.christmas-stage.is-lit .castle-art img {
+  filter: brightness(1.11) saturate(1.13);
+}
+.christmas-stage::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid var(--winter-outline);
+  border-radius: 18px;
+  pointer-events: none;
+  z-index: -1;
+}
+.christmas-stage-copy {
+  max-width: 100%;
+}
+.christmas-stage-copy h1 {
+  margin: 12px 0 14px;
+  font-size: clamp(49px, 8vw, 108px);
+  line-height: 1.03;
+  letter-spacing: 0.025em;
+}
+.christmas-stage-copy h1 span {
+  color: var(--winter-gold);
+}
+.christmas-stage-copy > p {
+  color: #ffe9d1;
+  font-size: clamp(14px, 1.6vw, 17px);
+  line-height: 1.85;
+}
+.christmas-stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 23px;
+}
+.christmas-stage-actions button {
+  min-height: 44px;
+  padding: 0 14px;
+  gap: 7px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.christmas-stage-actions button svg {
+  width: 18px;
+  height: 18px;
+}
+.christmas-primary {
+  color: #40231a;
+  background: #ffe1a6;
+}
+.christmas-primary:hover {
+  background: #fff0cf;
+}
+.christmas-light {
+  color: var(--winter-cream);
+  background: #351b16e8;
+  border: 1px solid var(--winter-outline);
+}
+.christmas-light:is(:hover, [aria-pressed="true"]) {
+  color: var(--winter-gold);
+  background: #532c21;
+}
+.christmas-stage-actions button:focus-visible,
+.christmas-invite:focus-visible {
+  outline: 2px solid var(--winter-gold);
+  outline-offset: -4px;
+}
+.christmas-primary:focus-visible {
+  outline: 2px solid #623016;
+  outline-offset: -4px;
+}
+
+.christmas-letter-overlay {
+  background: #22130cd9;
+}
+.modal.christmas-letter {
+  padding: clamp(24px, 6vw, 45px);
+  border: 1px solid #c99860;
+  background: #fff3dc;
+  color: #4c261a;
+  box-shadow:
+    inset 0 0 0 7px #f1d9b1,
+    0 20px 60px #130801a6;
+}
+.christmas-letter .christmas-kicker {
+  color: #8a3830;
+}
+.christmas-letter h2 {
+  font-size: clamp(26px, 5vw, 37px);
+  margin-bottom: 17px;
+}
+.christmas-letter p {
+  margin-top: 13px;
+  font-size: 15px;
+  line-height: 1.9;
+}
+.christmas-letter p svg {
+  display: inline;
+  margin-left: 5px;
+  color: #943d38;
+  vertical-align: middle;
+}
+.christmas-letter .close {
+  background: #fff3dc;
+  color: #773d2e;
+}
+
+.christmas-hero .cover-history-trigger {
+  background: #372016;
+  border-color: var(--winter-outline);
+  color: var(--winter-cream);
+}
+.christmas-hero .cover-history-trigger:hover {
+  background: #623725;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-stage .castle-art img {
+    transition: filter 650ms ease;
+  }
+}
+
+@media (max-width: 767px) {
+  .castle-hero.christmas-hero {
+    gap: 20px;
+    padding-bottom: 27px;
+  }
+  .christmas-hero .castle-art img {
+    top: 0;
+    height: 100%;
+    object-position: 68% center;
+  }
+  .christmas-hero .hero-visual {
+    grid-template-columns: minmax(0, 168px) minmax(max-content, 1fr);
+    align-items: center;
+    gap: 14px;
+    padding-top: 32px;
+  }
+  .christmas-hero .hero-photo {
+    width: 100%;
+  }
+  .christmas-hero .cover-history-trigger {
+    margin-top: 0;
+  }
+  .christmas-hero .hero-buttons .subtle-link {
+    font-size: 12px;
+  }
+  .christmas-hero .photo-caption {
+    font-size: 10px;
+  }
+  .christmas-invite {
+    min-height: 117px;
+    margin-top: 15px;
+    padding: 15px 14px;
+  }
+  .christmas-invite-action {
+    min-width: 44px;
+    padding-inline: 0;
+  }
+  .christmas-invite-action span {
+    display: none;
+  }
+  .christmas-stage {
+    align-items: flex-end;
+    min-height: max(540px, 75dvh);
+    padding-bottom: 73px;
+    border-radius: 16px;
+  }
+  .christmas-stage::after {
+    border-radius: 10px;
+  }
+  .christmas-stage .castle-art img {
+    top: 0;
+    height: 100%;
+    object-position: center 40%;
+  }
+  .christmas-stage .castle-art::after {
+    background: linear-gradient(
+      0deg,
+      #1f120dfc 0 15%,
+      #29170dba 35%,
+      transparent 67%
+    );
+  }
+}
