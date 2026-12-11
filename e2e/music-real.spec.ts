@@ -184,7 +184,7 @@ test.describe("real-stack private shared music", () => {
 
       // A deletes B's selected track; neither member silently falls back to track one.
       await musicRow(pageA, secondTitle).getByRole("button", { name: `删除音乐：${secondTitle}`, exact: true }).click();
-      await pageA.getByRole("dialog", { name: "删除这首音乐？", exact: true }).getByRole("button", { name: "确认删除", exact: true }).click();
+      await pageA.getByRole("alertdialog", { name: "删除这首音乐？", exact: true }).getByRole("button", { name: "确认删除", exact: true }).click();
       await expect(musicRow(pageA, secondTitle)).toHaveCount(0);
       await expect(musicToggle(pageA)).toHaveAttribute("data-state", "empty");
       await expectMusicStopped(pageA);

@@ -101,7 +101,9 @@ test('personal dates and visible mobile add buttons',async({page})=>{
  await expect(page.getByText('一起看电影')).toBeVisible();
  await page.getByRole('button',{name:'上移一起看电影'}).click();
  await expect(page.locator('.anniversary-grid .anniversary-paper').nth(5)).toContainText('一起看电影');
- page.once('dialog', dialog => dialog.accept());
  await page.getByRole('button',{name:'删除一起看电影'}).click();
+ const confirmation = page.getByRole('alertdialog',{name:'删除这个纪念日？'});
+ await expect(confirmation).toContainText('一起看电影');
+ await confirmation.getByRole('button',{name:'确认删除'}).click();
  await expect(page.getByText('一起看电影')).toHaveCount(0);
 });

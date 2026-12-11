@@ -45,7 +45,7 @@ test("demo music uploads explicitly, validates errors, and deletes to an empty l
   await test.info().attach("music-desktop", { path: test.info().outputPath("music-desktop.png"), contentType: "image/png" });
 
   await musicRow(page, "合成曲目甲").getByRole("button", { name: "删除音乐：合成曲目甲", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "删除这首音乐？", exact: true })).toBeVisible();
+  await expect(page.getByRole("alertdialog", { name: "删除这首音乐？", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(musicRow(page, "合成曲目甲")).toBeVisible();
   await expectNativePlaying(page);
@@ -57,6 +57,23 @@ test("demo music uploads explicitly, validates errors, and deletes to an empty l
   await confirmDeleteMusic(page, "合成曲目乙");
   await expect(musicPanel(page).getByRole("listitem")).toHaveCount(0);
   await expect(musicPanel(page)).toContainText(/还没有|暂无|上传/);
+});
+
+test("clearing the shared music selection requires confirmation and keeps the track", async ({ page }) => {
+  await enterDemo(page);
+  const title = "保留在曲库里的曲目";
+  await uploadMusic(page, title);
+  await selectMusic(page, title);
+  const clear = musicPanel(page).getByRole("button", { name: "清空选曲" });
+  const confirmation = page.getByRole("alertdialog", { name: "清空背景音乐选曲？" });
+  await clear.click();
+  await expect(confirmation).toContainText(title);
+  await confirmation.getByRole("button", { name: "取消" }).click();
+  await expect(musicRow(page, title)).toContainText("当前背景音乐");
+  await clear.click();
+  await confirmation.getByRole("button", { name: "确认清空" }).click();
+  await expect(musicToggle(page)).toHaveAttribute("data-state", "empty");
+  await expect(musicRow(page, title)).toBeVisible();
 });
 
 test("native audio events drive the icon and SPA navigation does not recreate or restart music", async ({ page }) => {

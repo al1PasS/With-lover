@@ -21,6 +21,7 @@ import {
 import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useSharedState } from "./sharedState";
+import ConfirmAction from "./ConfirmAction";
 import PostInteractions from "./PostInteractions";
 import { postTime } from "./dates";
 import { demoIdentity, usePostAuthor } from "./members";
@@ -255,6 +256,7 @@ export function RecordsPage({
       setBusy(false);
     }
   }
+  const entryActionsDisabled = busy || !loaded || Boolean(loadError);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!user || busy || !loaded || loadError || capturingVoice) return;
@@ -437,15 +439,19 @@ export function RecordsPage({
                   user={user}
                   expanded={params.get("activity") === item.id}
                 />
-                <button
-                  aria-label={`删除${item.title}`}
-                  disabled={busy || !loaded || Boolean(loadError)}
-                  onClick={() =>
-                    void change(entries.filter((x) => x.id !== item.id))
-                  }
+                <ConfirmAction
+                  title="删除这条记录？"
+                  description={`「${item.title}」将从两个人的记录盒中删除，无法恢复。`}
+                  disabled={entryActionsDisabled}
+                  onConfirm={() => {
+                    setError("");
+                    return save(entries.filter((entry) => entry.id !== item.id));
+                  }}
                 >
-                  <Trash />
-                </button>
+                  <button aria-label={`删除${item.title}`}>
+                    <Trash aria-hidden="true" />
+                  </button>
+                </ConfirmAction>
               </article>
             ))}
           {!entries.some((x) => x.type === type) && (
@@ -587,16 +593,22 @@ export function WishesPage({
                 <span>{wish.text}</span>
                 <small>提出人：{author(wish.authorId)}</small>
               </div>
-              <button
-                className="wish-delete"
-                aria-label={`删除${wish.text}`}
+              <ConfirmAction
+                title="删除这个愿望？"
+                description={`「${wish.text}」将从两个人的愿望单中删除，无法恢复。`}
                 disabled={disabled}
-                onClick={() =>
-                  void change(wishes.filter((w) => w.id !== wish.id))
-                }
+                onConfirm={() => {
+                  setError("");
+                  return save(wishes.filter((item) => item.id !== wish.id));
+                }}
               >
-                <X />
-              </button>
+                <button
+                  className="wish-delete"
+                  aria-label={`删除${wish.text}`}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              </ConfirmAction>
             </article>
           ))}
         </div>

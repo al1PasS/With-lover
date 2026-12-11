@@ -1,6 +1,7 @@
 import CastleScene from "./CastleScene";
 import CoverHistory, { readDemoCover, replaceDemoCover } from "./CoverHistory";
 import { ChristmasInvite, ChristmasPage, isChristmasSeason } from "./Christmas";
+import ConfirmAction from "./ConfirmAction";
 import PostInteractions from "./PostInteractions";
 import TimelineFeed, { type TimelineCache } from "./TimelineFeed";
 import {
@@ -853,29 +854,26 @@ export default function App() {
     }
   }
   async function remove(m: Memory, restore = false) {
-    try {
-      if (!demo)
-        await request(
-          restore ? "/trash/" + m.id + "/restore" : "/memories/" + m.id,
-          { method: restore ? "POST" : "DELETE" },
-        );
-      if (!demo) invalidateMemories();
-      setMemories((prev) =>
-        prev.map((x) => (x.id === m.id ? { ...x, deleted: !restore } : x)),
+    if (!demo) {
+      await request(
+        restore ? "/trash/" + m.id + "/restore" : "/memories/" + m.id,
+        { method: restore ? "POST" : "DELETE" },
       );
-      if (demo)
-        demoActivity(
-          "memories",
-          m.id,
-          restore ? "restored" : "deleted",
-          m.title,
-          restore ? "恢复了回忆" : "删除了回忆",
-          `/timeline?activity=${m.id}`,
-        );
-      setNotice(restore ? "回忆已恢复" : "已移入回收站，可在管理页恢复");
-    } catch (e) {
-      setNotice((e as Error).message);
+      invalidateMemories();
     }
+    setMemories((prev) =>
+      prev.map((x) => (x.id === m.id ? { ...x, deleted: !restore } : x)),
+    );
+    if (demo)
+      demoActivity(
+        "memories",
+        m.id,
+        restore ? "restored" : "deleted",
+        m.title,
+        restore ? "恢复了回忆" : "删除了回忆",
+        `/timeline?activity=${m.id}`,
+      );
+    setNotice(restore ? "回忆已恢复" : "已移入回收站，可在管理页恢复");
   }
   async function saveAnniversary(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -937,26 +935,21 @@ export default function App() {
     }
   }
   async function deleteAnniversary(a: Anniversary) {
-    if (!window.confirm(`确定删除“${a.title}”吗？`)) return;
-    try {
-      if (!demo) {
-        await request(`/anniversaries/${a.id}`, { method: "DELETE" });
-        cancelResource("anniversaries", true);
-      }
-      setAnniversaries((items) => items.filter((item) => item.id !== a.id));
-      if (demo)
-        demoActivity(
-          "anniversaries",
-          a.id,
-          "deleted",
-          a.title,
-          "删除了纪念日",
-          `/anniversaries?activity=${a.id}`,
-        );
-      setNotice("纪念日已删除");
-    } catch (e) {
-      setNotice((e as Error).message);
+    if (!demo) {
+      await request(`/anniversaries/${a.id}`, { method: "DELETE" });
+      cancelResource("anniversaries", true);
     }
+    setAnniversaries((items) => items.filter((item) => item.id !== a.id));
+    if (demo)
+      demoActivity(
+        "anniversaries",
+        a.id,
+        "deleted",
+        a.title,
+        "删除了纪念日",
+        `/anniversaries?activity=${a.id}`,
+      );
+    setNotice("纪念日已删除");
   }
   async function moveAnniversary(id: string, direction: -1 | 1) {
     const currentIndex = anniversaries.findIndex((a) => a.id === id);
@@ -1042,31 +1035,25 @@ export default function App() {
     }
   }
   async function deletePlace(place: Place) {
-    if (!window.confirm(`确定删除“${place.city}”这条足迹吗？`)) return;
     const generation = loadGeneration.current;
-    try {
-      if (!demo) {
-        await request(`/admin/places/${place.id}`, { method: "DELETE" });
-        if (generation !== loadGeneration.current) return;
-        if (readyResources.current.has("places"))
-          cancelResource("places", true);
-        else invalidateResources("places");
-      }
-      setPlaces((items) => items.filter((item) => item.id !== place.id));
-      if (demo)
-        demoActivity(
-          "places",
-          place.id,
-          "deleted",
-          place.city,
-          "删除了足迹",
-          `/places?activity=${place.id}`,
-        );
-      setNotice("足迹已删除");
-    } catch (e) {
-      if (generation === loadGeneration.current)
-        setNotice((e as Error).message);
+    if (!demo) {
+      await request(`/admin/places/${place.id}`, { method: "DELETE" });
+      if (generation !== loadGeneration.current) return;
+      if (readyResources.current.has("places"))
+        cancelResource("places", true);
+      else invalidateResources("places");
     }
+    setPlaces((items) => items.filter((item) => item.id !== place.id));
+    if (demo)
+      demoActivity(
+        "places",
+        place.id,
+        "deleted",
+        place.city,
+        "删除了足迹",
+        `/places?activity=${place.id}`,
+      );
+    setNotice("足迹已删除");
   }
   async function movePlace(id: string, direction: -1 | 1) {
     const generation = loadGeneration.current;
@@ -1777,14 +1764,19 @@ export default function App() {
                                 >
                                   <PencilSimple size={18} />
                                 </button>
-                                <button
-                                  className="danger"
-                                  onClick={() => deleteAnniversary(a)}
-                                  aria-label={`删除${a.title}`}
-                                  title="删除"
+                                <ConfirmAction
+                                  title="删除这个纪念日？"
+                                  description={`「${a.title}」将从纪念日列表移除，删除后无法恢复。`}
+                                  onConfirm={() => deleteAnniversary(a)}
                                 >
-                                  <Trash size={18} />
-                                </button>
+                                  <button
+                                    className="danger"
+                                    aria-label={`删除${a.title}`}
+                                    title="删除"
+                                  >
+                                    <Trash size={18} aria-hidden="true" />
+                                  </button>
+                                </ConfirmAction>
                               </div>
                             )}
                           </article>
@@ -1972,19 +1964,30 @@ export default function App() {
                           </small>
                         </div>
                         {m.deleted ? (
-                          <button onClick={() => remove(m, true)}>
+                          <button
+                            onClick={() =>
+                              void remove(m, true).catch((error: Error) =>
+                                setNotice(error.message),
+                              )
+                            }
+                          >
                             <ArrowCounterClockwise />
                             恢复
                           </button>
                         ) : (
                           <div>
                             <button onClick={() => openEdit(m)}>编辑</button>
-                            <button
-                              aria-label={"删除" + m.title}
-                              onClick={() => remove(m)}
+                            <ConfirmAction
+                              title="将这段回忆移入回收站？"
+                              description={`「${m.title}」将移入回收站，可以在管理页恢复。`}
+                              confirmLabel="移入回收站"
+                              pendingLabel="正在移入…"
+                              onConfirm={() => remove(m)}
                             >
-                              <Trash />
-                            </button>
+                              <button aria-label={"删除" + m.title}>
+                                <Trash aria-hidden="true" />
+                              </button>
+                            </ConfirmAction>
                           </div>
                         )}
                       </div>

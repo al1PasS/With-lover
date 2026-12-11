@@ -10,6 +10,64 @@ test.use({
   viewport: { width: 375, height: 812 },
 });
 
+test("photo and album removal require confirmation on mobile", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    sessionStorage.setItem("shiguang:demo-user", "测试成员");
+    if (localStorage.getItem("shiguang:albums")) return;
+    localStorage.setItem("shiguang:albums", JSON.stringify([{
+      id: "remove-album",
+      title: "待确认的相册",
+      description: "",
+      category: "event",
+      date: "2026-01-01",
+      coverId: "remove-photo-1",
+      photos: [1, 2].map((index) => ({
+        id: `remove-photo-${index}`,
+        src: "/images/cover.webp",
+        note: `合成照片 ${index}`,
+        date: "2026-01-01",
+      })),
+    }]));
+  });
+  await page.goto("/albums/remove-album");
+  await page.getByRole("button", { name: "查看第 1 张照片" }).tap();
+  const viewer = page.getByRole("dialog", { name: "照片 1 / 2" });
+  const removePhoto = viewer.getByRole("button", { name: "移出相册" });
+  const photoConfirm = page.getByRole("alertdialog", { name: "将这张照片移出相册？" });
+  await removePhoto.tap();
+  await expect(photoConfirm).toContainText("待确认的相册");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(removePhoto).toBeFocused();
+  await removePhoto.tap();
+  await photoConfirm.getByRole("button", { name: "确认移出" }).tap();
+  await expect(photoConfirm).toBeHidden();
+  await expect(viewer).toBeHidden();
+  const grid = page.getByRole("region", { name: "相册照片" });
+  await expect(grid.getByRole("button")).toHaveCount(1);
+  await expect(grid.locator("#activity-remove-photo-2")).toBeVisible();
+
+  await page.setViewportSize({ width: 812, height: 375 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  const removeAlbum = page.getByRole("button", { name: "删除这本相册" });
+  const albumConfirm = page.getByRole("alertdialog", { name: "删除这本相册？" });
+  await removeAlbum.tap();
+  await expect(albumConfirm).toContainText("所有照片将一起删除");
+  const bounds = (await albumConfirm.boundingBox())!;
+  expect(bounds.y).toBeGreaterThanOrEqual(0);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(375);
+  await albumConfirm.screenshot({ path: test.info().outputPath("confirm-landscape-light.png") });
+  await albumConfirm.getByRole("button", { name: "取消" }).tap();
+  await expect(grid.getByRole("button")).toHaveCount(1);
+  await removeAlbum.tap();
+  await albumConfirm.getByRole("button", { name: "确认删除" }).tap();
+  await expect(page).toHaveURL(/\/albums$/);
+  await expect(page.getByRole("link", { name: /待确认的相册/ })).toHaveCount(0);
+});
+
 test("edits album text and reveals photos a batch at a time on mobile", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.addInitScript(() => {

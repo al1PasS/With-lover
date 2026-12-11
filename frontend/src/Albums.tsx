@@ -7,6 +7,7 @@ import {
   type PointerEvent,
 } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import ConfirmAction from "./ConfirmAction";
 import {
   ArrowLeft,
   ArrowDown,
@@ -491,14 +492,7 @@ export default function AlbumsPage({
   }
 
   async function change(action: "cover" | "photo" | "album", photo?: Photo) {
-    if (!user || !albumId || busy || loading || orderRequest.current) return;
-    if (action === "photo" && !window.confirm("确定将这张照片移出相册吗？"))
-      return;
-    if (
-      action === "album" &&
-      !window.confirm(`确定删除相册“${detail?.album.title}”及其中的照片吗？`)
-    )
-      return;
+    if (!user || !albumId || busy || loading || orderRequest.current) return false;
     setBusy("正在保存…");
     setError("");
     setNotice("");
@@ -533,11 +527,15 @@ export default function AlbumsPage({
         );
       if (action === "album") navigate("/albums");
       else {
-        if (action === "photo") setSelection(null);
+        if (action === "photo") {
+          setSelection(null);
+          setNotice("照片已移出相册");
+        }
         if (action === "cover") setNotice("已设为相册封面");
         refresh();
       }
     } catch (e) {
+      if (action !== "cover") throw e;
       setError((e as Error).message);
     } finally {
       setBusy("");
@@ -822,14 +820,16 @@ export default function AlbumsPage({
           )
         )}
         {user && !inspectingUpdate && (
-          <button
-            className="album-delete"
-            disabled={Boolean(busy)}
-            onClick={() => void change("album")}
+          <ConfirmAction
+            title="删除这本相册？"
+            description={`「${album.title}」和其中的所有照片将一起删除，无法恢复。`}
+            onConfirm={() => change("album")}
           >
-            <Trash />
-            删除这本相册
-          </button>
+            <button className="album-delete" disabled={Boolean(busy)}>
+              <Trash aria-hidden="true" />
+              删除这本相册
+            </button>
+          </ConfirmAction>
         )}
         <Dialog.Root
           open={Boolean(selected)}
@@ -852,6 +852,7 @@ export default function AlbumsPage({
               }}
               onKeyDown={(event) => {
                 if (
+                  !event.currentTarget.contains(event.target as Node) ||
                   event.altKey ||
                   event.ctrlKey ||
                   event.metaKey ||
@@ -939,14 +940,21 @@ export default function AlbumsPage({
                             </>
                           )}
                         </button>
-                        <button
-                          className="album-photo-delete"
-                          disabled={Boolean(busy)}
-                          onClick={() => void change("photo", selected)}
+                        <ConfirmAction
+                          title="将这张照片移出相册？"
+                          description={`这张照片将从「${album.title}」中移除，无法恢复。`}
+                          confirmLabel="确认移出"
+                          pendingLabel="正在移出…"
+                          onConfirm={() => change("photo", selected)}
                         >
-                          <Trash />
-                          移出相册
-                        </button>
+                          <button
+                            className="album-photo-delete"
+                            disabled={Boolean(busy)}
+                          >
+                            <Trash aria-hidden="true" />
+                            移出相册
+                          </button>
+                        </ConfirmAction>
                       </div>
                     )}
                     {user && !inspectingUpdate && photos.length > 1 && (

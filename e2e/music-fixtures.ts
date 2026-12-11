@@ -101,7 +101,7 @@ export async function expectMusicStopped(page: Page) {
 
 export async function confirmDeleteMusic(page: Page, title: string) {
   await musicRow(page, title).getByRole("button", { name: `删除音乐：${title}`, exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "删除这首音乐？", exact: true });
+  const dialog = page.getByRole("alertdialog", { name: "删除这首音乐？", exact: true });
   await expect(dialog).toContainText(title);
   await dialog.getByRole("button", { name: "确认删除", exact: true }).click();
   await expect(dialog).toBeHidden();

@@ -704,8 +704,31 @@ test("ordering and confirmed deletion update cards without unrelated list fetche
   ).toEqual({
     ids: ["synthetic-place-2", "synthetic-place-1", "synthetic-place-3"],
   });
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "删除合成海湾", exact: true }).click();
+  const remove = page.getByRole("button", { name: "删除合成海湾", exact: true });
+  const confirmation = page.getByRole("alertdialog", { name: "删除这条足迹？" });
+  await remove.click();
+  await expect(confirmation).toContainText("合成海湾");
+  await confirmation.getByRole("button", { name: "取消" }).click();
+  await expect(remove).toBeFocused();
+  expect(api.calls.filter((call) => call.method === "DELETE")).toHaveLength(0);
+
+  const rejection = Promise.withResolvers<void>();
+  const deletePath = "**/api/v1/admin/places/synthetic-place-1";
+  await page.route(deletePath, async (route) => {
+    await rejection.promise;
+    await route.fulfill({ status: 503, json: { message: "合成删除失败，请重试" } });
+  }, { times: 1 });
+  await remove.click();
+  try {
+    await confirmation.getByRole("button", { name: "确认删除" }).click();
+    await expect(confirmation.getByRole("button", { name: "正在删除…" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toBeVisible();
+  } finally {
+    rejection.resolve();
+  }
+  await expect(confirmation.getByRole("alert")).toHaveText("合成删除失败，请重试");
+  await confirmation.getByRole("button", { name: "确认删除" }).click();
   await expect(page.locator(".custom-place h2")).toHaveText([
     "合成山城",
     "合成原野",

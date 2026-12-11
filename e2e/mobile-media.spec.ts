@@ -123,6 +123,7 @@ test("one tap starts a pending Android autoplay and resumes after a native pause
   await musicToggle(page).tap();
   await expectNativePlaying(page);
   await musicPanel(page).getByRole("button", { name: "清空选曲" }).tap();
+  await page.getByRole("alertdialog", { name: "清空背景音乐选曲？" }).getByRole("button", { name: "确认清空" }).tap();
   await expect(musicToggle(page)).toHaveAttribute("data-state", "empty");
 });
 

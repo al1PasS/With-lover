@@ -6,7 +6,6 @@ import {
   type FormEvent,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import * as Dialog from "@radix-ui/react-dialog";
 import {
   MusicNote,
   MusicNotes,
@@ -14,11 +13,11 @@ import {
   UploadSimple,
   Trash,
   Check,
-  X,
   ArrowClockwise,
 } from "@phosphor-icons/react";
 import { ApiError, request } from "./api/client";
 import { clearDemoMusicActivities, demoActivity } from "./Activity";
+import ConfirmAction from "./ConfirmAction";
 import {
   BackgroundPlayer,
   emptyMusic,
@@ -306,6 +305,8 @@ export function useBackgroundMusic(user: string | null, ready = true) {
       void refresh();
       return true;
     } catch (e) {
+      if (action === "delete" || (action === "select" && input.id === null))
+        throw e;
       if (token === generation.current && active.current)
         setError((e as Error).message);
       return false;
@@ -329,7 +330,8 @@ export function useBackgroundMusic(user: string | null, ready = true) {
     stop,
     toggle: () => controller.current?.toggle(),
     upload: (file: File, title: string) => mutate("upload", { file, title }),
-    select: (id: string | null) => mutate("select", { id }),
+    select: (id: string) => mutate("select", { id }),
+    clearSelection: () => mutate("select", { id: null }),
     remove: (id: string) => mutate("delete", { id }),
   };
 }
@@ -395,7 +397,6 @@ export function MusicToggle({ music }: { music: MusicModel }) {
 
 export function MusicPanel({ music }: { music: MusicModel }) {
   const { snapshot, playback, loading, busy, error, message } = music;
-  const [deleting, setDeleting] = useState<MusicTrack | null>(null);
   const [uploadError, setUploadError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const selected = snapshot.tracks.find(
@@ -459,14 +460,17 @@ export function MusicPanel({ music }: { music: MusicModel }) {
                 {playback.state === "error" ? "重试播放" : "播放音乐"}
               </button>
             )}
-            <button
-              type="button"
-              className="subtle-link"
-              disabled={busy}
-              onClick={() => void music.select(null)}
+            <ConfirmAction
+              title="清空背景音乐选曲？"
+              description={`两个人的背景音乐都会停止播放。「${selected.title}」会保留在曲库中，可以重新选择。`}
+              confirmLabel="确认清空"
+              pendingLabel="正在清空…"
+              onConfirm={music.clearSelection}
             >
-              清空选曲
-            </button>
+              <button type="button" className="subtle-link" disabled={busy}>
+                清空选曲
+              </button>
+            </ConfirmAction>
           </div>
         )}
       </div>
@@ -563,63 +567,29 @@ export function MusicPanel({ music }: { music: MusicModel }) {
                     ? "已设为背景音乐"
                     : "设为背景音乐"}
                 </button>
-                <button
-                  className="icon-button"
-                  aria-label={`删除音乐：${track.title}`}
-                  disabled={busy}
-                  onClick={() => setDeleting(track)}
+                <ConfirmAction
+                  title="删除这首音乐？"
+                  description={
+                    `「${track.title}」将从两个人的曲库中删除，无法恢复。` +
+                    (track.id === snapshot.selectedTrackId
+                      ? "删除后，两个人的背景音乐都会停止播放。"
+                      : "")
+                  }
+                  onConfirm={() => music.remove(track.id)}
                 >
-                  <Trash />
-                </button>
+                  <button
+                    className="icon-button"
+                    aria-label={`删除音乐：${track.title}`}
+                    disabled={busy}
+                  >
+                    <Trash aria-hidden="true" />
+                  </button>
+                </ConfirmAction>
               </div>
             </li>
           ))}
         </ul>
       )}
-      <Dialog.Root
-        open={Boolean(deleting)}
-        onOpenChange={(open) => {
-          if (!open && !busy) setDeleting(null);
-        }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className="overlay" />
-          <Dialog.Content className="modal music-confirm">
-            <Dialog.Title>删除这首音乐？</Dialog.Title>
-            <Dialog.Description>
-              「{deleting?.title}」将从两个人的曲库中删除。
-              {deleting?.id === snapshot.selectedTrackId
-                ? "它是当前背景音乐，删除后两个人都会停止播放，不会自动切换到其他歌曲。"
-                : "删除后无法恢复。"}
-            </Dialog.Description>
-            {error && (
-              <p className="music-error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="music-confirm-actions">
-              <Dialog.Close disabled={busy}>先留着</Dialog.Close>
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={async () => {
-                  if (deleting && (await music.remove(deleting.id)))
-                    setDeleting(null);
-                }}
-              >
-                {busy ? "正在删除…" : "确认删除"}
-              </button>
-            </div>
-            <Dialog.Close
-              className="close icon-button"
-              aria-label="关闭删除确认"
-              disabled={busy}
-            >
-              <X />
-            </Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
     </section>
   );
 }

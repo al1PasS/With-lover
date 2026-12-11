@@ -21,6 +21,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from "react";
+import ConfirmAction from "./ConfirmAction";
 import type { Place } from "./types";
 
 export type PlaceCardProps = {
@@ -30,7 +31,7 @@ export type PlaceCardProps = {
   canManage: boolean;
   onMove: (id: string, direction: -1 | 1) => void;
   onEdit: (place: Place) => void;
-  onDelete: (place: Place) => void;
+  onDelete: (place: Place) => void | Promise<void>;
 };
 
 type ImageVariant = { url: string; width: number; height: number };
@@ -478,14 +479,16 @@ export function PlaceCard({
               <PencilSimple aria-hidden="true" />
               <span>编辑</span>
             </button>
-            <button
-              type="button"
-              onClick={() => onDelete(place)}
-              aria-label={`删除${place.city}`}
+            <ConfirmAction
+              title="删除这条足迹？"
+              description={`「${place.city}」的足迹和旅行长卷将一起删除，无法恢复。`}
+              onConfirm={() => onDelete(place)}
             >
-              <Trash aria-hidden="true" />
-              <span>删除</span>
-            </button>
+              <button type="button" aria-label={`删除${place.city}`}>
+                <Trash aria-hidden="true" />
+                <span>删除</span>
+              </button>
+            </ConfirmAction>
           </div>
         )}
       </div>
