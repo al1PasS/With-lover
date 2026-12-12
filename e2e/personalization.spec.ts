@@ -74,9 +74,16 @@ test('personal dates and visible mobile add buttons',async({page})=>{
    expect(box?.width).toBeGreaterThanOrEqual(20);expect(box?.height).toBeGreaterThanOrEqual(20);
    await add.click();await expect(page.getByRole('dialog')).toBeVisible();await page.keyboard.press('Escape');
  }
- await page.getByRole('navigation',{name:'手机导航'}).getByRole('link',{name:'相册'}).click();
- await expect(page.getByRole('button',{name:'事件相册'})).toBeVisible();
- await expect(page.getByRole('button',{name:'事物相册'})).toBeVisible();
+ const albumLink=page.getByRole('navigation',{name:'手机导航'}).getByRole('link',{name:'相册'});
+ await albumLink.click();
+ await expect(albumLink).toHaveAttribute('aria-current','page');
+ const events=page.getByRole('radio',{name:'事件相册'});
+ const things=page.getByRole('radio',{name:'事物相册'});
+ await expect(events).toBeChecked();
+ await events.focus();
+ await page.keyboard.press('ArrowRight');
+ await expect(things).toBeFocused();
+ await expect(things).toBeChecked();
  await expect(page.locator('.album-collection-wall > a')).toHaveCount(0);
  await expect(page.getByText('这一类还没有相册，先新建一本吧。')).toBeVisible();
  await page.getByRole('button',{name:'新建相册'}).click();

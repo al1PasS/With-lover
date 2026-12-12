@@ -1,4 +1,5 @@
 import CastleScene from "./CastleScene";
+import RecordMomentButton from "./RecordMomentButton";
 import CoverHistory, { readDemoCover, replaceDemoCover } from "./CoverHistory";
 import { ChristmasInvite, ChristmasPage, isChristmasSeason } from "./Christmas";
 import ConfirmAction from "./ConfirmAction";
@@ -32,7 +33,15 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { NavLink, Link, useSearchParams, useLocation } from "react-router-dom";
+import {
+  NavLink,
+  Link,
+  matchPath,
+  useSearchParams,
+  useLocation,
+  type LinkProps,
+} from "react-router-dom";
+import { Glass, TabBar } from "glisse";
 import {
   Heart,
   House,
@@ -99,6 +108,14 @@ const nav = [
   ["/places", "足迹", MapPin],
   ["/albums", "相册", Images],
 ] as const;
+const mobileNav = [...nav, ["/records", "更多", DotsThreeCircle] as const].map(
+  ([href, label, Icon]) => ({ value: href, href, label, icon: <Icon /> }),
+);
+
+function TabLink({ href, ...props }: Omit<LinkProps, "to"> & { href: string }) {
+  return <Link {...props} to={href} />;
+}
+
 const privacyModules = [
   ["home", "首页", "封面、相恋天数和首页内容"],
   ["timeline", "时光", "仅展示逐条标记为公开的摘要"],
@@ -338,6 +355,9 @@ export default function App() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const { pathname } = location;
+  const mobileTab = mobileNav.find(({ href }) =>
+    matchPath({ path: href, end: href === "/" }, pathname),
+  );
   const christmasHome = pathname === "/" && isChristmasSeason();
   const q = params.get("q") || "",
     tag = params.get("tag") || "烟火日常";
@@ -1198,6 +1218,7 @@ export default function App() {
   return (
     <Members.Provider value={members}>
       <header className="site-header">
+        <Glass variant="regular" className="glass-header-surface" aria-hidden />
         <Link to="/" className="brand">
           <span className="brand-icon">
             <Heart weight="fill" />
@@ -1335,10 +1356,7 @@ export default function App() {
                         只要身边是你，就都值得收藏。
                       </p>
                       <div className="hero-buttons">
-                        <button className="primary" onClick={() => openEdit()}>
-                          <Plus size={18} />
-                          记录此刻
-                        </button>
+                        <RecordMomentButton onClick={() => openEdit()} />
                         <Link className="subtle-link" to="/timeline">
                           翻翻我们的故事
                           <ArrowRight size={17} />
@@ -2032,18 +2050,13 @@ export default function App() {
           苏ICP备2026086858号-1
         </a>
       </footer>
-      <nav className="mobile-nav" aria-label="手机导航">
-        {nav.map(([url, label, Icon]) => (
-          <NavLink key={url} to={url}>
-            <Icon size={23} />
-            <span>{label}</span>
-          </NavLink>
-        ))}
-        <NavLink to="/records">
-          <DotsThreeCircle size={23} />
-          <span>更多</span>
-        </NavLink>
-      </nav>
+      <TabBar
+        className="mobile-nav"
+        aria-label="手机导航"
+        items={mobileNav}
+        value={mobileTab?.value ?? null}
+        link={TabLink}
+      />
       {notice && (
         <div className="toast" role="status">
           <Check />

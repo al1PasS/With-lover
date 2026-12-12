@@ -33,6 +33,7 @@ export default function CastleScene({
           }
         />
         <img
+          data-glisse-backdrop=""
           src={
             christmas
               ? "/images/christmas-town.webp"

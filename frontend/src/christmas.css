@@ -61,12 +61,6 @@ body:has(.christmas-home, .christmas-page) {
   background: #f6c3ac;
   color: #55241b;
 }
-.christmas-hero .hero-buttons .primary {
-  background: var(--winter-berry);
-  box-shadow:
-    inset 0 1px #dc9483,
-    0 6px 16px #290c07a1;
-}
 .christmas-hero .hero-photo {
   width: min(100%, 245px);
   padding: 8px 8px 0;

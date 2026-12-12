@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -7,6 +9,7 @@ import {
   type PointerEvent,
 } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { SegmentedControl } from "glisse";
 import ConfirmAction from "./ConfirmAction";
 import {
   ArrowLeft,
@@ -26,7 +29,6 @@ import {
 } from "@phosphor-icons/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, request } from "./api/client";
-import AlbumPhotoGrid from "./AlbumPhotoGrid";
 import type { components, paths } from "./api/schema";
 import { PageTitle, VisitorGate } from "./LittleWorld";
 import { demoSettingActivity } from "./Activity";
@@ -43,14 +45,13 @@ import {
 
 const demo = import.meta.env.VITE_DEMO !== "false";
 const MAX_PHOTO_BATCH_BYTES = 51 * 1024 * 1024;
-type AlbumText = components["schemas"]["AlbumText"];
-type Photo = {
-  id: string;
-  src: string;
-  thumbnail: string;
-  note: string;
-  date: string;
-};
+const AlbumPhotoGrid = lazy(() => import("./AlbumPhotoGrid"));
+const albumCategories = [
+  { value: "event", label: "事件相册" },
+  { value: "thing", label: "事物相册" },
+] satisfies { value: Album["category"]; label: string }[];
+type AlbumUpdate = components["schemas"]["AlbumUpdate"];
+type Photo = components["schemas"]["AlbumPhoto"];
 type Album = {
   id: string;
   title: string;
@@ -97,6 +98,8 @@ function getDemoAlbums(): Stored[] {
           thumbnail: p.thumbnail || p.src,
           note: p.note,
           date: p.date,
+          width: p.width,
+          height: p.height,
         })),
     }))
     .filter(
@@ -173,17 +176,19 @@ export default function AlbumsPage({
         : [],
   );
   const inspectingUpdate = requestedPhotos.size > 0;
+  const updateLocation = inspectingUpdate ? location.key : null;
   const updateLabel =
     photoChange === "cover"
       ? "这次设置的封面"
       : legacyPhoto
         ? "这条更新的照片"
         : "这次添加的照片";
-  const visiblePhotos = !detail
+  const currentDetail = detail?.album.id === albumId ? detail : null;
+  const visiblePhotos = !currentDetail
     ? []
     : inspectingUpdate
-      ? detail.photos.filter((photo) => requestedPhotos.has(photo.id))
-      : detail.photos;
+      ? currentDetail.photos.filter((photo) => requestedPhotos.has(photo.id))
+      : currentDetail.photos;
   const selectedIndex = visiblePhotos.findIndex((p) => p.id === selection);
   const selected = visiblePhotos[selectedIndex];
   const refresh = () => setReload((x) => x + 1);
@@ -257,7 +262,13 @@ export default function AlbumsPage({
           const row = demo
             ? found && { album: summary(found), photos: found.photos }
             : await request<Detail>(path, { signal: controller.signal });
-          if (!controller.signal.aborted) setDetail(row || null);
+          if (!controller.signal.aborted) {
+            setDetail(row || null);
+            if (!row)
+              setAlbums((items) =>
+                items.filter((album) => album.id !== albumId),
+              );
+          }
         } else {
           const rows = demo
             ? getDemoAlbums().map(summary)
@@ -278,7 +289,7 @@ export default function AlbumsPage({
     }
     void read();
     return () => controller.abort();
-  }, [albumPath, albumId, user, allowed, reload, location.key]);
+  }, [albumPath, albumId, user, allowed, reload, updateLocation]);
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -319,13 +330,14 @@ export default function AlbumsPage({
     }
   }
 
-  async function saveAlbumText(event: FormEvent<HTMLFormElement>) {
+  async function saveAlbum(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !albumId || busy || loading || editRequest.current) return;
     const data = new FormData(event.currentTarget);
-    const input: AlbumText = {
+    const input: AlbumUpdate = {
       title: String(data.get("title")).trim(),
       description: String(data.get("description")).trim(),
+      category: data.get("category") === "thing" ? "thing" : "event",
     };
     if (!input.title) {
       setEditError("请填写相册名称");
@@ -348,18 +360,31 @@ export default function AlbumsPage({
           );
         });
       } else {
-        saved = await request<AlbumText>(albumPath, {
+        saved = await request<AlbumUpdate>(albumPath, {
           method: "PATCH",
           body: JSON.stringify(input),
           signal: controller.signal,
         });
       }
       if (controller.signal.aborted) return;
+      const { title, description, category: savedCategory } = saved;
+      const changes = {
+        title,
+        description,
+        ...(savedCategory && { category: savedCategory }),
+      };
       setDetail((current) =>
         current?.album.id === albumId
-          ? { ...current, album: { ...current.album, ...saved } }
+          ? { ...current, album: { ...current.album, ...changes } }
           : current,
       );
+      setAlbums((items) =>
+        items.map((album) =>
+          album.id === albumId ? { ...album, ...changes } : album,
+        ),
+      );
+      if (savedCategory && savedCategory !== currentDetail?.album.category)
+        setCategory(savedCategory);
       setNotice("已保存相册信息");
       setEditing(false);
     } catch (e) {
@@ -654,7 +679,9 @@ export default function AlbumsPage({
       </div>
     );
   if (albumId) {
-    if (!detail || detail.album.id !== albumId)
+    const album =
+      currentDetail?.album ?? albums.find((item) => item.id === albumId);
+    if (!album)
       return (
         <div className="album-not-found">
           <FolderOpen />
@@ -663,7 +690,7 @@ export default function AlbumsPage({
           <Link to="/albums">返回照片墙</Link>
         </div>
       );
-    const { album, photos } = detail;
+    const photos = currentDetail?.photos ?? [];
     const sortable = Boolean(
       user && !inspectingUpdate && photos.length > 1 && !busy && !loading,
     );
@@ -704,7 +731,7 @@ export default function AlbumsPage({
               </>
             )}
           </div>
-          {user && !inspectingUpdate && (
+          {user && currentDetail && !inspectingUpdate && (
             <div className="album-hero-actions">
               <Dialog.Root
                 open={editing}
@@ -732,9 +759,9 @@ export default function AlbumsPage({
                     </Dialog.Close>
                     <Dialog.Title>编辑相册</Dialog.Title>
                     <Dialog.Description>
-                      修改这本相册的名称和说明。
+                      修改这本相册的名称、说明或所属类型。
                     </Dialog.Description>
-                    <form onSubmit={saveAlbumText}>
+                    <form onSubmit={saveAlbum}>
                       <label>
                         相册名称
                         <input
@@ -744,6 +771,17 @@ export default function AlbumsPage({
                           defaultValue={album.title}
                           disabled={Boolean(busy)}
                         />
+                      </label>
+                      <label>
+                        相册类型
+                        <select
+                          name="category"
+                          defaultValue={album.category}
+                          disabled={Boolean(busy)}
+                        >
+                          <option value="event">事件相册</option>
+                          <option value="thing">事物相册</option>
+                        </select>
                       </label>
                       <label>
                         相册说明
@@ -793,18 +831,30 @@ export default function AlbumsPage({
             长按照片拖动排序，也可在大图里点「前移」或「后移」。
           </p>
         )}
-        {visiblePhotos.length ? (
-          <AlbumPhotoGrid
-            key={inspectingUpdate ? location.search : album.id}
-            photos={visiblePhotos}
-            coverId={album.coverId}
-            sortable={sortable}
-            move={(id, index) => void movePhoto(id, index)}
-            open={(id, button) => {
-              photoOpener.current = button;
-              setSelection(id);
-            }}
-          />
+        {!currentDetail ? (
+          <p className="album-feedback" role="status">
+            正在载入照片…
+          </p>
+        ) : visiblePhotos.length ? (
+          <Suspense
+            fallback={
+              <p className="album-feedback" role="status">
+                正在载入照片…
+              </p>
+            }
+          >
+            <AlbumPhotoGrid
+              key={inspectingUpdate ? location.search : album.id}
+              photos={visiblePhotos}
+              coverId={album.coverId}
+              sortable={sortable}
+              move={(id, index) => void movePhoto(id, index)}
+              open={(id, button) => {
+                photoOpener.current = button;
+                setSelection(id);
+              }}
+            />
+          </Suspense>
         ) : (
           !inspectingUpdate && (
             <section className="album-photo-grid" aria-label="相册照片">
@@ -819,7 +869,7 @@ export default function AlbumsPage({
             </section>
           )
         )}
-        {user && !inspectingUpdate && (
+        {user && currentDetail && !inspectingUpdate && (
           <ConfirmAction
             title="删除这本相册？"
             description={`「${album.title}」和其中的所有照片将一起删除，无法恢复。`}
@@ -1019,34 +1069,27 @@ export default function AlbumsPage({
           ) : undefined
         }
       />
-      <div className="album-switch">
-        <button
-          aria-pressed={category === "event"}
-          className={category === "event" ? "active" : ""}
-          onClick={() => setCategory("event")}
-        >
-          事件相册
-        </button>
-        <button
-          aria-pressed={category === "thing"}
-          className={category === "thing" ? "active" : ""}
-          onClick={() => setCategory("thing")}
-        >
-          事物相册
-        </button>
-      </div>
+      <SegmentedControl
+        className="album-switch"
+        aria-label="相册分类"
+        size="lg"
+        items={albumCategories}
+        value={category}
+        onValueChange={(value) => {
+          const option = albumCategories.find((item) => item.value === value);
+          if (option) setCategory(option.value);
+        }}
+      />
       <section className="album-collection-wall" aria-busy={loading}>
         {filtered.map((album, index) => (
-          <Link
-            to={`/albums/${encodeURIComponent(album.id)}`}
-            key={album.id}
-          >
+          <Link to={`/albums/${encodeURIComponent(album.id)}`} key={album.id}>
             <div>
               {album.cover ? (
                 <img
-                  src={album.cover.src}
+                  src={album.cover.thumbnail}
                   alt=""
                   loading={index === firstCoverIndex ? "eager" : "lazy"}
+                  fetchPriority={index === firstCoverIndex ? "high" : "auto"}
                   decoding="async"
                 />
               ) : (

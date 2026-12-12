@@ -218,6 +218,7 @@ class SharedFeaturesIntegrationTest {
         var uploaded=body(mvc.perform(multipart(path+"/photos").file(boundary).file(bad).file(good).file(oversized).with(one).with(csrf()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.photos.length()").value(2)).andExpect(jsonPath("$.rejected[0]").value(1))
             .andExpect(jsonPath("$.rejected[1]").value(3))
+            .andExpect(jsonPath("$.photos[0].width").value(300)).andExpect(jsonPath("$.photos[0].height").value(120))
             .andExpect(jsonPath("$.photos[0].title").doesNotExist()));
         String first=uploaded.path("photos").get(0).path("id").asText(), cover=uploaded.path("photos").get(1).path("id").asText();
         mvc.perform(get("/api/v1/activities").with(two)).andExpect(status().isOk())
@@ -246,12 +247,23 @@ class SharedFeaturesIntegrationTest {
         mvc.perform(get(path).with(one)).andExpect(status().isOk())
             .andExpect(jsonPath("$.album.title").value("更新名称"))
             .andExpect(jsonPath("$.album.description").value("更新说明"))
+            .andExpect(jsonPath("$.album.category").value("event"))
             .andExpect(jsonPath("$.album.date").value("2026-11-13"))
             .andExpect(jsonPath("$.album.cover.id").value(cover))
             .andExpect(jsonPath("$.photos.length()").value(2));
         assertEquals(1, db.queryForObject("""
             SELECT count(*) FROM activity_events WHERE module='albums' AND target_id=? AND summary='修改了相册信息'
             """, Integer.class, album.path("id").asText()));
+        mvc.perform(patch(path).with(two).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsString(Map.of("title", "更新名称", "description", "更新说明", "category", "invalid"))))
+            .andExpect(status().isBadRequest());
+        String reclassified = json.writeValueAsString(Map.of("title", "更新名称", "description", "更新说明", "category", "thing"));
+        mvc.perform(patch(path).with(two).with(csrf()).contentType("application/json").content(reclassified))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.category").value("thing"));
+        mvc.perform(patch(path).with(one).with(csrf()).contentType("application/json").content(edited))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/albums").with(one)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].category").value("thing")).andExpect(jsonPath("$[0].cover.id").value(cover));
         String publicImage=image.replace("/v1/","/v1/public/");
         var privacy=new PrivacyService.Policy("SELECTED",true,true,false,true,false);
         mvc.perform(put("/api/v1/admin/privacy").with(one).with(csrf()).contentType("application/json").content(json.writeValueAsString(privacy)))
@@ -262,6 +274,32 @@ class SharedFeaturesIntegrationTest {
         mvc.perform(get(java.net.URI.create(publicImage)).header("If-None-Match","\"old\"")).andExpect(status().isForbidden());
         mvc.perform(delete(path+"/photos/"+cover).with(one).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get(path).with(two)).andExpect(status().isOk()).andExpect(jsonPath("$.album.cover.id").value(first));
+    }
+
+    @Test @Transactional void derivesAndReusesLegacyAlbumThumbnailsWithoutChangingTheOriginal() throws Exception {
+        String album = "legacy-image-fixture";
+        db.update("INSERT INTO album_collections(id,title,category,album_date) VALUES(?,?,'event','2026-12-12')", album, "旧相册");
+        var png = new ByteArrayOutputStream();
+        assertTrue(ImageIO.write(new BufferedImage(400,1280,BufferedImage.TYPE_INT_ARGB), "png", png));
+        byte[] original = png.toByteArray();
+        db.update("""
+            INSERT INTO album_photos(album_id,id,photo_date,mime_type,content,sort_order)
+            VALUES(?,'portrait','2026-12-12','image/png',?,1)
+            """, album, original);
+        String path = "/api/v1/albums/" + album;
+        mvc.perform(get(path).with(one)).andExpect(status().isOk()).andExpect(jsonPath("$.photos[0].width").doesNotExist());
+        String image = path + "/photos/portrait";
+        mvc.perform(get(image).param("thumbnail", "true")).andExpect(status().isUnauthorized());
+        var thumbnail = mvc.perform(get(image).with(one).param("thumbnail", "true"))
+            .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+            .andExpect(header().string("Cache-Control", "private, no-store")).andReturn().getResponse().getContentAsByteArray();
+        var decoded = ImageIO.read(new java.io.ByteArrayInputStream(thumbnail));
+        assertEquals(200, decoded.getWidth());
+        assertEquals(640, decoded.getHeight());
+        mvc.perform(get(image).with(two).param("thumbnail", "true")).andExpect(content().bytes(thumbnail));
+        mvc.perform(get(image).with(two)).andExpect(content().bytes(original));
+        mvc.perform(get(path).with(two)).andExpect(jsonPath("$.photos[0].width").value(200))
+            .andExpect(jsonPath("$.photos[0].height").value(640));
     }
 
     @Test void cookieSurvivesBrowserRestartAndLogoutUnsubscribesSession() throws Exception {

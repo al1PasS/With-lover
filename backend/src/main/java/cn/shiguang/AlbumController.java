@@ -30,8 +30,8 @@ class AlbumController {
     AlbumService.Album create(@Valid @RequestBody AlbumService.Input input) { return albums.create(input); }
 
     @PatchMapping("/albums/{id}")
-    AlbumService.AlbumText updateText(@PathVariable String id, @Valid @RequestBody AlbumService.AlbumText input) {
-        return albums.updateText(id, input);
+    AlbumService.AlbumUpdate update(@PathVariable String id, @Valid @RequestBody AlbumService.AlbumUpdate input) {
+        return albums.update(id, input);
     }
 
     @PostMapping(value="/albums/{id}/photos",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)

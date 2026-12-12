@@ -150,7 +150,6 @@ main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--line);
 }
 .brand {
   display: flex;
@@ -712,9 +711,6 @@ footer {
   gap: 7px;
   font-size: 14px;
   color: var(--accent);
-}
-.mobile-nav {
-  display: none;
 }
 .page-heading {
   display: flex;
@@ -1874,32 +1870,6 @@ footer {
     grid-column: 1 / -1;
     justify-self: center;
   }
-  .mobile-nav {
-    display: flex;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 10;
-    justify-content: space-around;
-    background: var(--surface);
-    border-top: 1px solid var(--line);
-    padding: 10px 8px calc(9px + env(safe-area-inset-bottom));
-  }
-  .mobile-nav a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    color: var(--muted);
-    flex: 1 1 0;
-    min-width: 0;
-    font-size: 10px;
-    min-height: 45px;
-  }
-  .mobile-nav a.active {
-    color: var(--accent);
-  }
   .page-heading {
     padding: 35px 0 25px;
     align-items: start;
@@ -2078,9 +2048,6 @@ footer {
   }
   .hero-description {
     font-size: 13px;
-  }
-  .mobile-nav a {
-    font-size: 11px;
   }
   .date-sticker > small {
     font-size: 10px;
@@ -2353,34 +2320,37 @@ footer {
 .hand-actions button { border: 1px solid var(--line); border-radius: 9px; min-height: 42px; padding: 0 14px; }
 .hand-actions button:hover { background: var(--soft); color: var(--accent); }
 
-.album-switch { display: flex; width: fit-content; margin-bottom: 22px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.album-switch button { padding: 9px 16px; border-radius: 8px; font-size: 12px; color: var(--muted); }
-.album-switch button.active { background: var(--accent); color: #fffafa; }
 [data-theme="dark"] .album-switch button.active { color: #332028; }
-.album-collection-wall, .album-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.album-collection-wall { gap: 18px; padding-bottom: 38px; }
-.album-collection-wall > a:nth-child(3n),
-.album-collection-wall > a:last-child:nth-child(3n + 1),
-.album-photo-grid > button:nth-child(3n),
-.album-photo-grid > button:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+.album-collection-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
+  gap: 18px;
+  padding-bottom: 38px;
+}
 .album-collection-wall > a { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .album-collection-wall > a:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
-.album-collection-wall > a > div { position: relative; aspect-ratio: 1.85; overflow: hidden; background: var(--soft); }
+.album-collection-wall > a > div { position: relative; aspect-ratio: 1.55; overflow: hidden; background: var(--soft); }
 .album-collection-wall > a > div img { width: 100%; height: 100%; transition: transform .35s cubic-bezier(.16,1,.3,1); }
 .album-collection-wall > a:hover img { transform: scale(1.025); }
 .album-collection-wall > a > section { min-width: 0; padding: 18px 20px 20px; overflow-wrap: anywhere; }
-.album-collection-wall > a > section > span { color: var(--accent); font-size: 9px; letter-spacing: 1px; }
-.album-collection-wall h2 { margin: 8px 0; font-size: 18px; }
-.album-collection-wall p { color: var(--muted); font-size: 11px; line-height: 1.7; white-space: pre-wrap; }
-.album-collection-wall > a:nth-child(3n) > div,
-.album-collection-wall > a:last-child:nth-child(3n + 1) > div { aspect-ratio: 2.3; }
-@media (min-width: 768px) {
-  .album-collection-wall > a:nth-child(3n),
-  .album-collection-wall > a:last-child:nth-child(3n + 1) {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, .65fr);
-    align-items: center;
-  }
+.album-collection-wall > a > section > span { color: var(--accent); font-size: 11px; }
+.album-collection-wall h2 {
+  margin: 6px 0;
+  font-size: 18px;
+  line-height: 1.4;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.album-collection-wall p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  height: 3.2em;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
 }
 .album-count-badge { position: absolute; right: 12px; bottom: 12px; padding: 6px 9px; border-radius: 8px; color: #fffafa; background: #2d2220aa; backdrop-filter: blur(8px); font-size: 10px; }
 .album-empty-cover { width: 100%; height: 100%; display: grid; place-items: center; color: var(--accent); }
@@ -2399,17 +2369,19 @@ footer {
 .album-upload small { display: block; margin-top: 6px; text-align: center; color: var(--muted); font-size: 11px; }
 .album-load-more { display: flex; width: fit-content; min-height: 44px; margin: 12px auto; padding-inline: 12px; overflow-anchor: none; }
 .album-add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.album-photo-grid { gap: 12px; }
-.album-photo-grid > button { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 11px; background: var(--soft); }
-.album-photo-grid > button:nth-child(3n),
-.album-photo-grid > button:last-child:nth-child(3n + 1) { aspect-ratio: 2.3; }
-@supports not (aspect-ratio: 4 / 3) {
-  .album-photo-grid > button { min-height: clamp(132px, 34vw, 330px); }
+.album-photo-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.album-photo-grid > .album-photo-tile {
+  position: relative;
+  flex: 0 0 auto;
+  width: calc((100% - 12px) / 2);
+  min-height: 44px;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--soft);
 }
-.album-photo-grid img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.album-photo-grid button::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, #2d222099); }
-.album-photo-grid button > span { position: absolute; z-index: 1; left: 15px; bottom: 13px; right: 15px; color: #fffafa; font-size: 11px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.album-photo-grid > .soft-empty { grid-column: 1 / -1; }
+.album-photo-tile > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.album-photo-placeholder { width: 26px; height: 26px; color: var(--accent); }
+.album-photo-grid > .soft-empty { width: 100%; }
 .album-delete { margin: 24px 0 36px auto; min-height: 42px; color: var(--muted); font-size: 11px; }
 .album-delete:hover, .album-photo-delete:hover { color: #a64545; }
 .album-not-found { min-height: 55vh; display: grid; place-content: center; justify-items: center; gap: 15px; text-align: center; }
@@ -2513,7 +2485,8 @@ footer {
   .place-viewer-toolbar { gap: 6px; }
   .place-viewer-toolbar button { padding: 0 10px; }
   .place-viewer-description { margin-top: 10px; }
-  .album-collection-wall { gap: 12px; }
+  .album-collection-wall { gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .album-collection-wall > a > div { aspect-ratio: 1.35; }
   .album-collection-wall > a > section { padding: 12px 13px 15px; }
   .album-collection-wall h2 { font-size: 15px; }
   .album-count-badge { right: 7px; bottom: 7px; }
@@ -2522,6 +2495,7 @@ footer {
   .album-hero h1 { font-size: 28px; }
   .album-hero-actions { margin-top: 20px; }
   .album-photo-grid { gap: 8px; }
+  .album-photo-grid > .album-photo-tile { width: calc((100% - 8px) / 2); }
   .album-detail { grid-template-columns: 1fr; max-height: 88dvh; overflow: auto; }
   .album-detail-image { height: min(55vh, 480px); height: min(55dvh, 480px); }
   .album-detail > div:last-child { padding: 25px 22px; }
@@ -2715,8 +2689,21 @@ footer {
 .wish-list .done .wish-check { background: transparent; }
 .wish-list .done .wish-check::before { background: var(--accent); }
 .wish-list .wish-delete { width: 44px; height: 44px; flex-shrink: 0; }
-.album-photo-grid button::after { content: none; }
-.album-photo-grid button > .album-cover-tag { display: inline-flex; align-items: center; gap: 5px; width: max-content; right: auto; padding: 5px 9px; border-radius: 6px; background: var(--surface); color: var(--text); }
+.album-photo-tile > .album-cover-tag {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+}
 .album-cover-tag svg { width: 14px; height: 14px; }
 .album-photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 15px; }
 .album-photo-actions > button, .album-add { min-height: 44px; }

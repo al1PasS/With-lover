@@ -117,7 +117,7 @@ test("two members publish, react, rename and share album covers on mobile", asyn
   await other.close();
 });
 
-test("both members see album text edits", async ({ browser, page }) => {
+test("both members see album text and type edits", async ({ browser, page }) => {
   await login(page, "activity-one");
   await page.getByRole("navigation", { name: "手机导航" }).getByRole("link", { name: "相册" }).click();
   const title = `合成相册 ${Date.now()}`;
@@ -137,10 +137,13 @@ test("both members see album text edits", async ({ browser, page }) => {
     const edited = `${title} 已更新`;
     await editor.getByLabel("相册名称").fill(edited);
     await editor.getByLabel("相册说明").fill("对方补充的相册说明");
+    await editor.getByLabel("相册类型").selectOption("thing");
     await editor.getByRole("button", { name: "保存修改" }).click();
     await expect(partner.getByRole("heading", { name: edited })).toBeVisible();
 
     await page.getByRole("link", { name: "返回照片墙" }).click();
+    await expect(page.getByRole("link", { name: new RegExp(edited) })).toHaveCount(0);
+    await page.getByRole("radio", { name: "事物相册", exact: true }).click();
     await expect(page.getByRole("link", { name: new RegExp(edited) })).toContainText("对方补充的相册说明");
   } finally {
     await other.close();

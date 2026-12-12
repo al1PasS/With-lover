@@ -434,17 +434,17 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["AlbumText"];
+                    "application/json": components["schemas"]["AlbumUpdate"];
                 };
             };
             responses: {
-                /** @description 已保存的相册名称和说明 */
+                /** @description 已保存的相册信息，旧客户端可省略类型以保留当前分类 */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AlbumText"];
+                        "application/json": components["schemas"]["AlbumUpdate"];
                     };
                 };
                 /** @description 相册不存在 */
@@ -3890,6 +3890,13 @@ export interface components {
             title: string;
             description: string;
         };
+        AlbumUpdate: components["schemas"]["AlbumText"] & {
+            /**
+             * @description 省略时保留现有类型
+             * @enum {string}
+             */
+            category?: "event" | "thing";
+        };
         AlbumInput: components["schemas"]["AlbumText"] & {
             /** @enum {string} */
             category: "event" | "thing";
@@ -3908,6 +3915,10 @@ export interface components {
             thumbnail: string;
             note: string;
             date: string;
+            /** @description 已知时提供照片的像素宽度 */
+            width?: number;
+            /** @description 已知时提供照片的像素高度 */
+            height?: number;
         };
         PrivateMemory: components["schemas"]["PublicMemory"] & {
             body: string;

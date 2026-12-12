@@ -68,7 +68,7 @@ test("photo and album removal require confirmation on mobile", async ({ page }) 
   await expect(page.getByRole("link", { name: /待确认的相册/ })).toHaveCount(0);
 });
 
-test("edits album text and reveals photos a batch at a time on mobile", async ({ page }) => {
+test("edits the type and description, and reveals photos a batch at a time on mobile", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.addInitScript(() => {
     sessionStorage.setItem("shiguang:demo-user", "测试成员");
@@ -79,6 +79,8 @@ test("edits album text and reveals photos a batch at a time on mobile", async ({
       thumbnail: `/images/cover.webp?thumb=${index}`,
       note: "",
       date: "2026-01-01",
+      width: 640,
+      height: 480,
     }));
     const album = {
       id: "large-album",
@@ -93,6 +95,7 @@ test("edits album text and reveals photos a batch at a time on mobile", async ({
       ...album,
       id: `cover-album-${index}`,
       title: `照片墙相册 ${index + 1}`,
+      description: index === 0 ? "照片墙只显示短预览。\n".repeat(14) : "短说明",
       photos: photos.slice(index, index + 1),
     }));
     localStorage.setItem("shiguang:albums", JSON.stringify([album, ...covers]));
@@ -106,7 +109,6 @@ test("edits album text and reveals photos a batch at a time on mobile", async ({
   await page.goto("/albums/large-album");
   const grid = page.getByRole("region", { name: "相册照片" });
   await expect(grid.getByRole("button")).toHaveCount(36);
-  expectPairedThenWide(await grid.getByRole("button").evaluateAll(cardRects));
   await expect.poll(() => requested.size).toBeGreaterThan(0);
   expect(requested.size).toBeLessThan(36);
   expect([...requested].every((url) => url.startsWith("?thumb="))).toBeTruthy();
@@ -115,13 +117,16 @@ test("edits album text and reveals photos a batch at a time on mobile", async ({
   const dialog = page.getByRole("dialog", { name: "编辑相册" });
   await expect(dialog.getByLabel("相册名称")).toHaveValue("旧相册名称");
   await expect(dialog.getByLabel("相册说明")).toHaveValue("旧相册说明");
+  await expect(dialog.getByLabel("相册类型")).toHaveValue("event");
   await dialog.getByLabel("相册名称").fill("更新后的相册");
   await dialog.getByLabel("相册说明").fill("更新后的相册说明");
+  await dialog.getByLabel("相册类型").selectOption("thing");
   await dialog.getByRole("button", { name: "保存修改" }).tap();
   await expect(dialog).toBeHidden();
   await expect(edit).toBeFocused();
   await expect(page.getByRole("heading", { name: "更新后的相册" })).toBeVisible();
   await expect(page.getByText("更新后的相册说明")).toBeVisible();
+  await expect(page.locator(".album-hero-info")).toContainText("事物相册");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 
   await page.getByRole("button", { name: "显示更多照片" }).scrollIntoViewIfNeeded();
@@ -131,14 +136,18 @@ test("edits album text and reveals photos a batch at a time on mobile", async ({
   await expect.poll(() => requested.has("?full=36")).toBeTruthy();
 
   await page.goto("/albums");
-  await expect(page.getByRole("link", { name: /更新后的相册/ })).toContainText("更新后的相册说明");
   const cards = page.locator(".album-collection-wall > a");
-  expectPairedThenWide(await cards.evaluateAll(cardRects));
+  await expect(cards).toHaveCount(4);
+  await expect(page.getByRole("link", { name: /更新后的相册/ })).toHaveCount(0);
+  expectUniformCards(await cards.evaluateAll(cardRects));
+  await expect(cards.first().locator("p")).toHaveCSS("-webkit-line-clamp", "2");
   await page.setViewportSize({ width: 1280, height: 850 });
-  expectPairedThenWide(await cards.evaluateAll(cardRects));
+  expectUniformCards(await cards.evaluateAll(cardRects));
+  await page.getByRole("radio", { name: "事物相册", exact: true }).click();
+  await expect(page.getByRole("link", { name: /更新后的相册/ })).toContainText("更新后的相册说明");
   await page.goto("/albums/large-album");
   await expect(grid.getByRole("button")).toHaveCount(36);
-  expectPairedThenWide(await grid.getByRole("button").evaluateAll(cardRects));
+  await expect(page.locator(".album-hero-info")).toContainText("事物相册");
   await page.goto("/");
   await expect(page.getByText("我们已经一起走过")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "记录此刻" })).toBeVisible();
@@ -146,21 +155,50 @@ test("edits album text and reveals photos a batch at a time on mobile", async ({
 
 function cardRects(cards: Element[]) {
   return cards.slice(0, 4).map((card) => {
-    const { x, y, width, right, bottom } = card.getBoundingClientRect();
-    return { x, y, width, right, bottom };
+    const { x, y, width, height, right, bottom } = card.getBoundingClientRect();
+    return { x, y, width, height, right, bottom };
   });
 }
 
-function expectPairedThenWide(rects: ReturnType<typeof cardRects>) {
-  const [left, right, wide, next] = rects;
-  expect(left.y).toBeCloseTo(right.y);
-  expect(right.x).toBeGreaterThan(left.right);
-  expect(wide.x).toBeCloseTo(left.x);
-  expect(wide.right).toBeCloseTo(right.right);
-  expect(wide.width).toBeGreaterThan(left.width);
-  expect(wide.y).toBeGreaterThanOrEqual(Math.max(left.bottom, right.bottom));
-  expect(next.y).toBeGreaterThanOrEqual(wide.bottom);
+function expectUniformCards([first, ...rest]: ReturnType<typeof cardRects>) {
+  for (const card of rest) {
+    expect(Math.abs(card.width - first.width)).toBeLessThan(1);
+    expect(Math.abs(card.height - first.height)).toBeLessThan(1);
+  }
 }
+
+test("photo rows adapt to the viewport and measure photos from older albums", async ({ page }, info) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    sessionStorage.setItem("shiguang:demo-user", "测试成员");
+    const photos = [[640, 400], [300, 480], [800, 200], [450, 450], [480, 640]].map(([width, height], index) => {
+      const thumb = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${["#b96e54", "#64837d", "#927d6c", "#a47780", "#678096"][index]}"/></svg>`)}`;
+      return { id: `shape-${index}`, src: thumb, thumbnail: thumb, note: "", date: "2026-01-01", ...(index === 1 ? {} : { width, height }) };
+    });
+    localStorage.setItem("shiguang:albums", JSON.stringify([{
+      id: "mixed-layout", title: "混合尺寸相册", description: "", category: "event", date: "2026-01-01", coverId: null, photos,
+    }]));
+  });
+  await page.goto("/albums/mixed-layout");
+  const tiles = page.locator(".album-photo-tile");
+  await expect(tiles).toHaveCount(5);
+  await expect.poll(() => tiles.nth(1).evaluate((tile) => parseFloat(getComputedStyle(tile).aspectRatio))).toBe(0.625);
+  await expect(tiles.nth(1).locator("img")).toHaveCSS("object-fit", "contain");
+  const [landscape, portrait, panorama] = await tiles.evaluateAll(cardRects);
+  expect(landscape.y).toBeCloseTo(portrait.y);
+  expect(landscape.width).toBeGreaterThan(portrait.width * 2);
+  expect(panorama.width).toBeGreaterThan(landscape.width);
+  expect(Math.abs(panorama.width / panorama.height - 4)).toBeLessThan(0.04);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await page.screenshot({ path: info.outputPath("responsive-album-mobile.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(async () => (await tiles.nth(0).boundingBox())!.width).toBeGreaterThan(landscape.width);
+  expect(await tiles.evaluateAll((elements) => elements.map((el) => el.id))).toEqual(
+    Array.from({ length: 5 }, (_, index) => `activity-shape-${index}`),
+  );
+  await page.screenshot({ path: info.outputPath("responsive-album-desktop.png"), fullPage: true });
+});
 
 test("a touch hold reorders the album while a quick swipe scrolls and a tap opens the photo", async ({ page }) => {
   await page.addInitScript(() => {
@@ -172,6 +210,8 @@ test("a touch hold reorders the album while a quick swipe scrolls and a tap open
       thumbnail: "/images/cover.webp",
       note: `照片内容 ${index + 1}`,
       date: "2026-01-01",
+      width: index === 2 ? 800 : 640,
+      height: index === 2 ? 200 : 480,
     }));
     localStorage.setItem("shiguang:albums", JSON.stringify([{
       id: "reorder-album",

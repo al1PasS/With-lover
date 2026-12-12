@@ -131,13 +131,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/AlbumText" }
+            schema: { $ref: "#/components/schemas/AlbumUpdate" }
       responses:
         "200":
-          description: 已保存的相册名称和说明
+          description: 已保存的相册信息，旧客户端可省略类型以保留当前分类
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AlbumText" }
+              schema: { $ref: "#/components/schemas/AlbumUpdate" }
         "404": { description: 相册不存在 }
     delete:
       responses:
@@ -1314,6 +1314,12 @@ components:
       properties:
         title: { type: string, minLength: 1, maxLength: 80 }
         description: { type: string, maxLength: 300 }
+    AlbumUpdate:
+      allOf:
+        - $ref: "#/components/schemas/AlbumText"
+        - type: object
+          properties:
+            category: { type: string, enum: [event, thing], description: 省略时保留现有类型 }
     AlbumInput:
       allOf:
         - $ref: "#/components/schemas/AlbumText"
@@ -1343,6 +1349,8 @@ components:
         thumbnail: { type: string }
         note: { type: string }
         date: { type: string }
+        width: { type: integer, minimum: 1, description: 已知时提供照片的像素宽度 }
+        height: { type: integer, minimum: 1, description: 已知时提供照片的像素高度 }
     PrivateMemory:
       allOf:
         - { $ref: "#/components/schemas/PublicMemory" }

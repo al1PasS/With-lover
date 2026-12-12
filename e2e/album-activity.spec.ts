@@ -60,7 +60,7 @@ test.skip(
   "requires a real-mode frontend on 5174 and synthetic API responses",
 );
 
-test("opens the affected photos before read acknowledgement and uses the full cover source", async ({
+test("opens the affected photos before read acknowledgement and loads the cover thumbnail on the wall", async ({
   page,
 }) => {
   const albumId = "fixture";
@@ -163,13 +163,11 @@ test("opens the affected photos before read acknowledgement and uses the full co
   try {
     await page.goto("/albums");
     const image = page.getByRole("link", { name: /测试相册/ }).locator("img");
-    await expect(image).toHaveAttribute("src", photos[0].src);
+    await expect(image).toHaveAttribute("src", photos[0].thumbnail);
     await expect
       .poll(() => requestedMedia)
-      .toContain(`/albums/${albumId}/photos/cover`);
-    expect(requestedMedia).not.toContain(
-      `/albums/${albumId}/photos/cover?thumbnail=true`,
-    );
+      .toContain(`/albums/${albumId}/photos/cover?thumbnail=true`);
+    expect(requestedMedia).not.toContain(`/albums/${albumId}/photos/cover`);
     await page.getByRole("button", { name: "最近更新，3 条未读" }).click();
     await page
       .getByRole("dialog")
@@ -214,5 +212,101 @@ test("opens the affected photos before read acknowledgement and uses the full co
     await expect(page.locator("#activity-cover")).toBeVisible();
   } finally {
     unblock();
+  }
+});
+
+test("slow album cover and detail requests do not hold back other previews or the album heading", async ({
+  page,
+}) => {
+  let releaseCover!: () => void;
+  let releaseDetail!: () => void;
+  const slowCover = new Promise<void>((resolve) => {
+    releaseCover = resolve;
+  });
+  const slowDetail = new Promise<void>((resolve) => {
+    releaseDetail = resolve;
+  });
+  const albums = ["slow", "fast"].map((id, index) => {
+    const src = `/api/v1/albums/${id}/photos/cover`;
+    return {
+      id,
+      title: `测试相册 ${index + 1}`,
+      category: "event",
+      description: "相册说明",
+      date: "2026-12-12",
+      coverId: "cover",
+      photoCount: 1,
+      cover: {
+        id: "cover",
+        src,
+        thumbnail: `${src}?thumbnail=true`,
+        date: "2026-12-12",
+        note: "",
+        width: 640,
+        height: 480,
+      },
+    };
+  });
+  const requests: string[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname, search } = new URL(route.request().url());
+    const path = pathname.replace("/api/v1", "");
+    requests.push(path + search);
+    if (path.includes("/photos/")) {
+      if (path.startsWith("/albums/slow/") && search) await slowCover;
+      return route.fulfill({
+        status: 302,
+        headers: { location: "/images/cover.webp" },
+      });
+    }
+    if (path === "/albums/fast") {
+      await slowDetail;
+      return route.fulfill({
+        json: { album: albums[1], photos: [albums[1].cover] },
+      });
+    }
+    const responses: Record<string, unknown> = {
+      "/auth/me": { name: "测试成员", role: "MEMBER" },
+      "/public/privacy": { mode: "PRIVATE" },
+      "/music": { selectedTrackId: null, tracks: [], revision: 0 },
+      "/activities": { items: [], unread: 0, latestId: 0, nextCursor: null },
+      "/albums": albums,
+    };
+    return route.fulfill({ json: responses[path] ?? [] });
+  });
+  try {
+    await page.goto("/albums", { waitUntil: "domcontentloaded" });
+    const first = page.getByRole("link", { name: /测试相册 1/ });
+    const second = page.getByRole("link", { name: /测试相册 2/ });
+    await expect(first).toBeVisible();
+    await expect
+      .poll(() =>
+        second
+          .locator("img")
+          .evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    expect(
+      await first
+        .locator("img")
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    ).toBe(0);
+    expect(requests).not.toContain("/albums/fast/photos/cover");
+    releaseCover();
+    await second.click();
+    await expect(
+      page.getByRole("heading", { name: "测试相册 2" }),
+    ).toBeVisible();
+    await expect(page.getByText("正在载入照片…")).toBeVisible();
+    releaseDetail();
+    await page.getByRole("button", { name: "查看第 1 张照片，封面" }).click();
+    await expect(page.getByRole("dialog").locator("img")).toHaveAttribute(
+      "src",
+      albums[1].cover.src,
+    );
+    await expect.poll(() => requests).toContain("/albums/fast/photos/cover");
+  } finally {
+    releaseCover();
+    releaseDetail();
   }
 });

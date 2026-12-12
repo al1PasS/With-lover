@@ -27,22 +27,10 @@ body {
     var(--bg);
 }
 
-.site-header {
-  border-bottom-color: var(--castle-halo);
-}
-
 .brand-icon {
   border: 1px solid var(--castle-gold);
   border-radius: 50% 50% 38% 38%;
   box-shadow: 0 0 0 3px var(--castle-halo);
-}
-
-.site-header nav a.active {
-  box-shadow: inset 0 -2px var(--castle-gold);
-}
-
-.mobile-nav {
-  border-top-color: var(--castle-halo);
 }
 
 .castle-hero {
@@ -180,14 +168,6 @@ body {
 .castle-hero .hero-buttons {
   gap: 18px;
   flex-wrap: wrap;
-}
-.castle-hero .hero-buttons .primary {
-  border-radius: 13px;
-  background: #a62968;
-  color: #fff7fb;
-  box-shadow:
-    inset 0 1px #ef91bd,
-    0 6px 16px #a6296833;
 }
 .castle-hero .hero-buttons .subtle-link {
   min-height: 44px;
@@ -527,7 +507,7 @@ body {
 .album-drag-preview img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .album-drag-preview > span {
   position: absolute;

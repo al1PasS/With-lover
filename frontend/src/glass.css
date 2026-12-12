@@ -1,0 +1,199 @@
+:root {
+  --glass-chrome: color-mix(in srgb, var(--surface) 77%, transparent);
+  --glass-ink: color-mix(in srgb, var(--accent) 68%, #3c1820);
+  --glass-shadow: 0 8px 28px #6244331c, 0 2px 6px #6244330d;
+}
+
+:root[data-theme="dark"] {
+  --glass-chrome: color-mix(in srgb, var(--surface) 82%, transparent);
+  --glass-ink: var(--accent);
+  --glass-shadow: 0 8px 28px #12091066, 0 2px 6px #1209104d;
+}
+
+#root {
+  display: flow-root;
+}
+
+.site-header {
+  position: sticky;
+  top: 10px;
+  z-index: 11;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  gap: 14px;
+  width: calc(100% - 32px);
+  max-width: 1168px;
+  height: 66px;
+  margin: 10px auto 0;
+  padding: 0 22px;
+  border-radius: 24px;
+  box-shadow: var(--glass-shadow);
+}
+
+.site-header > .glass-header-surface {
+  --lg-glass: var(--glass-chrome);
+  --lg-glass-dispersion: 0.25;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.site-header > .brand {
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.site-header > nav {
+  gap: 4px;
+  margin-left: 0;
+}
+
+.site-header > nav > a,
+.site-header .more-menu-trigger,
+.header-actions .icon-button,
+.header-actions .login-button {
+  border-radius: 999px;
+}
+
+.site-header > nav > a {
+  min-height: 44px;
+  padding-inline: clamp(9px, 1.1vw, 17px);
+}
+
+.site-header > nav > a:is(.active, :hover),
+.header-actions .icon-button:hover,
+.header-actions .login-button:hover {
+  color: var(--glass-ink);
+  background: var(--soft);
+}
+
+.site-header > nav > a.active {
+  font-weight: 650;
+  box-shadow: inset 0 1px color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+
+.header-actions {
+  justify-self: end;
+}
+
+.header-actions .login-button {
+  min-width: 44px;
+  padding-inline: 9px;
+}
+
+.hero-record-button {
+  --hero-record-fill: #99245e;
+  --hero-record-text: #fff7fb;
+  color: var(--hero-record-text);
+  background-color: var(--hero-record-fill);
+  box-shadow:
+    inset 0 1px #fff6,
+    0 5px 16px #56203943;
+  text-shadow: 0 1px 3px #301321b3;
+  transition: none;
+}
+
+.christmas-hero .hero-record-button {
+  --hero-record-fill: var(--winter-berry);
+  --hero-record-text: var(--winter-cream);
+}
+
+.hero-record-button:active {
+  transform: none;
+}
+
+.hero-record-button:focus-visible {
+  outline: 2px solid var(--hero-accent);
+  outline-offset: 4px;
+}
+
+.mobile-nav.lg-tab-bar {
+  display: none;
+}
+
+.mobile-nav,
+.album-switch {
+  --lg-fill: var(--glass-ink);
+  --lg-foreground: var(--text);
+}
+
+.album-switch {
+  margin-bottom: 22px;
+}
+
+.mobile-nav .lg-tab:focus-visible,
+.album-switch .lg-tab:focus-visible {
+  outline: 2px solid var(--glass-ink);
+  outline-offset: -3px;
+}
+
+@media (min-width: 768px) {
+  html {
+    scroll-padding-top: 86px;
+  }
+}
+
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+
+  .site-header {
+    position: relative;
+    top: auto;
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+    width: calc(100% - 24px);
+    height: 62px;
+    margin-top: 8px;
+    padding-inline: 12px;
+  }
+
+  .header-actions .login-button {
+    padding-inline: 6px;
+  }
+
+  .mobile-nav.lg-tab-bar {
+    /* Size Glisse's equal-width slots and their lens together on small screens. */
+    --lg-tab-width: clamp(54px, calc((100vw - 32px) / var(--lg-tabs)), 76px);
+    --lg-blur: 13px;
+    display: inline-flex;
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(9px + env(safe-area-inset-bottom));
+    z-index: 10;
+    width: max-content;
+    margin-inline: auto;
+    box-shadow: var(--glass-shadow);
+  }
+
+  .mobile-nav.lg-tab-bar > .lg-tab-bar-glass {
+    --lg-glass: color-mix(in srgb, var(--surface) 84%, transparent);
+  }
+
+  footer {
+    padding-bottom: calc(105px + env(safe-area-inset-bottom));
+  }
+
+  .toast {
+    bottom: calc(91px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 355px) {
+  .site-header {
+    width: calc(100% - 16px);
+    padding-inline: 8px;
+  }
+
+  .site-header .brand strong {
+    font-size: 19px;
+    letter-spacing: 1px;
+  }
+
+  .site-header .brand strong span {
+    display: none;
+  }
+}

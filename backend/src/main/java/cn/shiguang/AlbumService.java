@@ -1,5 +1,6 @@
 package cn.shiguang;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,12 +18,20 @@ import java.util.*;
 class AlbumService {
     private final JdbcTemplate db;
     private final ActivityService activity;
-    AlbumService(JdbcTemplate db, ActivityService activity) { this.db = db; this.activity = activity; }
+    private final AlbumImages images;
+    AlbumService(JdbcTemplate db, ActivityService activity, AlbumImages images) {
+        this.db = db;
+        this.activity = activity;
+        this.images = images;
+    }
 
     record Input(@NotBlank @Size(max=80) String title, @NotNull @Size(max=300) String description,
                  @NotNull @Pattern(regexp="event|thing") String category, @NotNull LocalDate date) {}
-    record AlbumText(@NotBlank @Size(max=80) String title, @NotNull @Size(max=300) String description) {}
-    record Photo(String id,String src,String thumbnail,String note,String date) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record AlbumUpdate(@NotBlank @Size(max=80) String title, @NotNull @Size(max=300) String description,
+                       @Pattern(regexp="event|thing") String category) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Photo(String id,String src,String thumbnail,String note,String date,Integer width,Integer height) {}
     record Album(String id,String title,String description,String category,String date,String coverId,Photo cover,int photoCount) {}
     record Detail(Album album,List<Photo> photos) {}
     record Upload(List<Photo> photos,List<Integer> rejected) {}
@@ -36,12 +45,14 @@ class AlbumService {
         return db.query("""
             SELECT c.*,COALESCE(chosen.id, first_photo.id) AS photo_id,
                 COALESCE(chosen.photo_date, first_photo.photo_date) AS photo_date,
-                COALESCE(chosen.note, first_photo.note) AS note, totals.photo_count
+                COALESCE(chosen.note, first_photo.note) AS note,
+                COALESCE(chosen.width, first_photo.width) AS width,
+                COALESCE(chosen.height, first_photo.height) AS height, totals.photo_count
             FROM album_collections c
             CROSS JOIN LATERAL (SELECT count(*) AS photo_count FROM album_photos p WHERE p.album_id=c.id) totals
             LEFT JOIN album_photos chosen ON chosen.album_id=c.id AND chosen.id=c.cover_id
             LEFT JOIN LATERAL (
-                SELECT p.id,p.photo_date,p.note FROM album_photos p
+                SELECT p.id,p.photo_date,p.note,p.width,p.height FROM album_photos p
                 WHERE p.album_id=c.id AND chosen.id IS NULL
                 ORDER BY p.sort_order,p.id LIMIT 1
             ) first_photo ON true
@@ -50,7 +61,8 @@ class AlbumService {
             String id = rs.getString("id"), cover = rs.getString("photo_id");
             return new Album(id,rs.getString("title"),rs.getString("description"),rs.getString("category"),
                 rs.getString("album_date"),rs.getString("cover_id"),
-                cover == null ? null : photo(publicRead,id,cover,rs.getString("note"),rs.getString("photo_date")),rs.getInt("photo_count"));
+                cover == null ? null : photo(publicRead,id,cover,rs.getString("note"),rs.getString("photo_date"),
+                    rs.getObject("width",Integer.class),rs.getObject("height",Integer.class)),rs.getInt("photo_count"));
         });
     }
 
@@ -62,8 +74,9 @@ class AlbumService {
                 rs.getString("album_date"),rs.getString("cover_id"),null,0),id);
         if (albums.isEmpty()) throw missing();
         Album album = albums.getFirst();
-        var photos = db.query("SELECT id,note,photo_date FROM album_photos WHERE album_id=? ORDER BY sort_order,id",
-            (rs,n) -> photo(publicRead,id,rs.getString(1),rs.getString(2),rs.getString(3)),id);
+        var photos = db.query("SELECT id,note,photo_date,width,height FROM album_photos WHERE album_id=? ORDER BY sort_order,id",
+            (rs,n) -> photo(publicRead,id,rs.getString(1),rs.getString(2),rs.getString(3),
+                rs.getObject(4,Integer.class),rs.getObject(5,Integer.class)),id);
         Photo cover = photos.stream().filter(p -> p.id().equals(album.coverId())).findFirst().orElse(photos.isEmpty() ? null : photos.getFirst());
         return new Detail(new Album(id,album.title(),album.description(),album.category(),album.date(),album.coverId(),cover,photos.size()),photos);
     }
@@ -76,31 +89,33 @@ class AlbumService {
         return new Album(id,title,in.description().strip(),in.category(),in.date().toString(),null,null,0);
     }
 
-    @Transactional public AlbumText updateText(String id, AlbumText input) {
+    @Transactional public AlbumUpdate update(String id, AlbumUpdate input) {
         lock(id);
-        var text = new AlbumText(input.title().strip(), input.description().strip());
+        var update = new AlbumUpdate(input.title().strip(), input.description().strip(), input.category());
         if (db.update("""
-            UPDATE album_collections SET title=?, description=? WHERE id=?
-            AND (title IS DISTINCT FROM ? OR description IS DISTINCT FROM ?)
-            """, text.title(), text.description(), id, text.title(), text.description()) > 0) {
-            activity.record("albums", id, "updated", text.title(), "修改了相册信息", ActivityService.route("albums", id));
+            UPDATE album_collections SET title=?, description=?, category=COALESCE(?,category) WHERE id=?
+            AND (title IS DISTINCT FROM ? OR description IS DISTINCT FROM ? OR category IS DISTINCT FROM COALESCE(?,category))
+            """, update.title(), update.description(), update.category(), id,
+            update.title(), update.description(), update.category()) > 0) {
+            activity.record("albums", id, "updated", update.title(), "修改了相册信息", ActivityService.route("albums", id));
         }
-        return text;
+        return update;
     }
 
-    @Transactional public Upload add(String id,List<AlbumImages.Image> images,List<Integer> rejected) {
+    @Transactional public Upload add(String id,List<AlbumImages.Image> uploads,List<Integer> rejected) {
         String title = lock(id);
-        if (images.isEmpty()) return new Upload(List.of(),rejected);
+        if (uploads.isEmpty()) return new Upload(List.of(),rejected);
         long order = db.queryForObject("SELECT COALESCE(max(sort_order),0) FROM album_photos WHERE album_id=?",Long.class,id);
         String date=LocalDate.now(ZoneId.of("Asia/Shanghai")).toString();
         List<Photo> added=new ArrayList<>();
-        for (var image:images) {
+        for (var image:uploads) {
             String photo=UUID.randomUUID().toString();
+            var dimensions=image.dimensions();
             db.update("""
-                INSERT INTO album_photos(album_id,id,photo_date,mime_type,content,thumbnail,sort_order)
-                VALUES(?,?,?,'image/jpeg',?,?,?)
-                """,id,photo,date,image.content(),image.thumbnail(),++order);
-            added.add(photo(false,id,photo,"",date));
+                INSERT INTO album_photos(album_id,id,photo_date,mime_type,content,thumbnail,sort_order,width,height)
+                VALUES(?,?,?,'image/jpeg',?,?,?,?,?)
+                """,id,photo,date,image.content(),image.thumbnail(),++order,dimensions.width(),dimensions.height());
+            added.add(photo(false,id,photo,"",date,dimensions.width(),dimensions.height()));
         }
         activity.record("albums",id,"updated",title,"添加了 "+added.size()+" 张照片",
             ActivityService.route("albums",id),new ActivityService.PhotoUpdate("added",added.stream().map(Photo::id).toList()));
@@ -150,12 +165,32 @@ class AlbumService {
     }
 
     Image image(String id,String photo,boolean thumbnail) {
-        var rows=db.query("""
-            SELECT mime_type,CASE WHEN ? THEN COALESCE(thumbnail,content) ELSE content END,static_src
+        record ImageSource(Image image, boolean needsThumbnail, boolean needsDimensions) {}
+        var source=db.query("""
+            SELECT CASE WHEN ? THEN COALESCE(thumbnail_mime_type,mime_type) ELSE mime_type END,
+                   CASE WHEN ? THEN COALESCE(thumbnail,content) ELSE content END,
+                   static_src, thumbnail IS NULL, width IS NULL
             FROM album_photos WHERE album_id=? AND id=?
-            """, (rs,n)->new Image(rs.getString(1),rs.getBytes(2),rs.getString(3)),thumbnail,id,photo);
-        if (rows.isEmpty()) throw missing();
-        return rows.getFirst();
+            """, (rs,n)->new ImageSource(new Image(rs.getString(1),rs.getBytes(2),rs.getString(3)),
+                rs.getBoolean(4),rs.getBoolean(5)),thumbnail,thumbnail,id,photo)
+            .stream().findFirst().orElseThrow(AlbumService::missing);
+        Image image=source.image();
+        if (!thumbnail || image.redirect()!=null) return image;
+        if (source.needsThumbnail()) {
+            var preview=images.albumThumbnail(image.content());
+            var size=images.dimensions(preview.content());
+            db.update("""
+                UPDATE album_photos SET thumbnail=?,thumbnail_mime_type=?,width=COALESCE(width,?),height=COALESCE(height,?)
+                WHERE album_id=? AND id=? AND thumbnail IS NULL
+                """,preview.content(),preview.mime(),size==null?null:size.width(),size==null?null:size.height(),id,photo);
+            return new Image(preview.mime(),preview.content(),null);
+        }
+        if (source.needsDimensions()) {
+            var size=images.dimensions(image.content());
+            if (size!=null) db.update("UPDATE album_photos SET width=?,height=? WHERE album_id=? AND id=? AND width IS NULL",
+                size.width(),size.height(),id,photo);
+        }
+        return image;
     }
 
     private String lock(String id) {
@@ -163,9 +198,9 @@ class AlbumService {
         if (rows.isEmpty()) throw missing();
         return rows.getFirst();
     }
-    private static Photo photo(boolean publicRead,String album,String id,String note,String date) {
+    private static Photo photo(boolean publicRead,String album,String id,String note,String date,Integer width,Integer height) {
         String src="/api/v1"+(publicRead?"/public":"")+"/albums/"+encode(album)+"/photos/"+encode(id);
-        return new Photo(id,src,src+"?thumbnail=true",note,date);
+        return new Photo(id,src,src+"?thumbnail=true",note,date,width,height);
     }
     private static String encode(String id) { return UriUtils.encodePathSegment(id, StandardCharsets.UTF_8); }
     private static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND,"相册或照片已删除"); }
