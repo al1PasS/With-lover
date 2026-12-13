@@ -62,15 +62,19 @@ class AlbumController {
     void deletePhoto(@PathVariable String id,@PathVariable String photo) { albums.deletePhoto(id,photo); }
 
     @GetMapping("/albums/{id}/photos/{photo}")
-    ResponseEntity<byte[]> image(@PathVariable String id,@PathVariable String photo,@RequestParam(defaultValue="false") boolean thumbnail) {
-        var image=albums.image(id,photo,thumbnail);
+    ResponseEntity<byte[]> image(@PathVariable String id,@PathVariable String photo,
+        @RequestParam(defaultValue="false") boolean thumbnail,@RequestParam(defaultValue="false") boolean large) {
+        var image=thumbnail
+            ? albums.preview(id,photo,large ? AlbumImages.AlbumPreview.LARGE : AlbumImages.AlbumPreview.STANDARD)
+            : albums.image(id,photo);
         if (image.redirect()!=null) return ResponseEntity.status(HttpStatus.FOUND).header(HttpHeaders.LOCATION,image.redirect())
             .header(HttpHeaders.CACHE_CONTROL,"private, no-store").build();
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(image.mime()))
             .header(HttpHeaders.CACHE_CONTROL,"private, no-store").header(HttpHeaders.CONTENT_DISPOSITION,"inline").body(image.content());
     }
     @GetMapping("/public/albums/{id}/photos/{photo}")
-    ResponseEntity<byte[]> publicImage(@PathVariable String id,@PathVariable String photo,@RequestParam(defaultValue="false") boolean thumbnail) {
-        privacy.requirePublic("albums"); return image(id,photo,thumbnail);
+    ResponseEntity<byte[]> publicImage(@PathVariable String id,@PathVariable String photo,
+        @RequestParam(defaultValue="false") boolean thumbnail,@RequestParam(defaultValue="false") boolean large) {
+        privacy.requirePublic("albums"); return image(id,photo,thumbnail,large);
     }
 }

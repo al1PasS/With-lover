@@ -77,6 +77,7 @@ test("edits the type and description, and reveals photos a batch at a time on mo
       id: `large-${index}`,
       src: `/images/cover.webp?full=${index}`,
       thumbnail: `/images/cover.webp?thumb=${index}`,
+      largeThumbnail: `/images/cover.webp?thumb=wide-${index}`,
       note: "",
       date: "2026-01-01",
       width: 640,
@@ -101,6 +102,9 @@ test("edits the type and description, and reveals photos a batch at a time on mo
     localStorage.setItem("shiguang:albums", JSON.stringify([album, ...covers]));
   });
   const requested = new Set<string>();
+  await page.route("**/images/cover.webp?thumb=wide-0", (route) =>
+    route.fulfill({ status: 503 }),
+  );
   page.on("request", (request) => {
     const { search } = new URL(request.url());
     if (/^\?(thumb|full)=/.test(search)) requested.add(search);
@@ -109,7 +113,14 @@ test("edits the type and description, and reveals photos a batch at a time on mo
   await page.goto("/albums/large-album");
   const grid = page.getByRole("region", { name: "相册照片" });
   await expect(grid.getByRole("button")).toHaveCount(36);
-  await expect.poll(() => requested.size).toBeGreaterThan(0);
+  await expect.poll(() => [...requested]).toEqual(
+    expect.arrayContaining(["?thumb=wide-0", "?thumb=0", "?thumb=1"]),
+  );
+  const firstPhoto = grid.locator("#activity-large-0 img");
+  await expect(firstPhoto).toHaveAttribute("src", "/images/cover.webp?thumb=0");
+  await expect.poll(() => firstPhoto.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(grid.locator("#activity-large-7 img")).toHaveAttribute("src", "/images/cover.webp?thumb=wide-7");
+  await expect(grid.locator("#activity-large-8 img")).toHaveAttribute("src", "/images/cover.webp?thumb=8");
   expect(requested.size).toBeLessThan(36);
   expect([...requested].every((url) => url.startsWith("?thumb="))).toBeTruthy();
   const edit = page.getByRole("button", { name: "编辑相册" });

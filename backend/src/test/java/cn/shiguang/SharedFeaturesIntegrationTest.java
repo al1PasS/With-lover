@@ -15,11 +15,19 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.imageio.ImageIO;
+import javax.imageio.IIOImage;
+import javax.imageio.ImageTypeSpecifier;
+import javax.imageio.metadata.IIOMetadataNode;
+import java.awt.AlphaComposite;
+import java.awt.Color;
+import java.awt.color.ColorSpace;
+import java.awt.color.ICC_Profile;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
+import java.util.zip.DeflaterOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
@@ -276,30 +284,84 @@ class SharedFeaturesIntegrationTest {
         mvc.perform(get(path).with(two)).andExpect(status().isOk()).andExpect(jsonPath("$.album.cover.id").value(first));
     }
 
-    @Test @Transactional void derivesAndReusesLegacyAlbumThumbnailsWithoutChangingTheOriginal() throws Exception {
+    @Test @Transactional void refreshesLegacyAlbumPreviewsWithCorrectColorAndKeepsTheOriginal() throws Exception {
         String album = "legacy-image-fixture";
         db.update("INSERT INTO album_collections(id,title,category,album_date) VALUES(?,?,'event','2026-12-12')", album, "旧相册");
-        var png = new ByteArrayOutputStream();
-        assertTrue(ImageIO.write(new BufferedImage(400,1280,BufferedImage.TYPE_INT_ARGB), "png", png));
-        byte[] original = png.toByteArray();
+        var source = new BufferedImage(400,1600,BufferedImage.TYPE_INT_ARGB);
+        var paint = source.createGraphics();
+        paint.setComposite(AlphaComposite.Src);
+        paint.setColor(new Color(91, 125, 65, 176));
+        paint.fillRect(0, 0, source.getWidth(), source.getHeight());
+        paint.dispose();
+        byte[] original = linearRgbPng(source);
+        var oldThumbnail = new ByteArrayOutputStream();
+        assertTrue(ImageIO.write(new BufferedImage(160,640,BufferedImage.TYPE_INT_ARGB), "png", oldThumbnail));
         db.update("""
-            INSERT INTO album_photos(album_id,id,photo_date,mime_type,content,sort_order)
-            VALUES(?,'portrait','2026-12-12','image/png',?,1)
-            """, album, original);
+            INSERT INTO album_photos(album_id,id,photo_date,mime_type,content,thumbnail,sort_order)
+            VALUES(?,'portrait','2026-12-12','image/png',?,?,1)
+            """, album, original, oldThumbnail.toByteArray());
         String path = "/api/v1/albums/" + album;
-        mvc.perform(get(path).with(one)).andExpect(status().isOk()).andExpect(jsonPath("$.photos[0].width").doesNotExist());
         String image = path + "/photos/portrait";
+        var large = java.net.URI.create(image + "?thumbnail=true&large=true");
+        mvc.perform(get(path).with(one)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.photos[0].width").doesNotExist())
+            .andExpect(jsonPath("$.photos[0].largeThumbnail").value(large.toString()));
         mvc.perform(get(image).param("thumbnail", "true")).andExpect(status().isUnauthorized());
+        mvc.perform(get(large)).andExpect(status().isUnauthorized());
         var thumbnail = mvc.perform(get(image).with(one).param("thumbnail", "true"))
             .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
             .andExpect(header().string("Cache-Control", "private, no-store")).andReturn().getResponse().getContentAsByteArray();
         var decoded = ImageIO.read(new java.io.ByteArrayInputStream(thumbnail));
-        assertEquals(200, decoded.getWidth());
+        assertEquals(160, decoded.getWidth());
         assertEquals(640, decoded.getHeight());
+        var largeBytes = mvc.perform(get(large).with(two))
+            .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+            .andExpect(header().string("Cache-Control", "private, no-store")).andReturn().getResponse().getContentAsByteArray();
+        var decodedLarge = ImageIO.read(new java.io.ByteArrayInputStream(largeBytes));
+        assertEquals(360, decodedLarge.getWidth());
+        assertEquals(1440, decodedLarge.getHeight());
+        float[] rgb = ColorSpace.getInstance(ColorSpace.CS_LINEAR_RGB)
+            .toRGB(new float[]{91 / 255f, 125 / 255f, 65 / 255f});
+        var expected = new Color(rgb[0], rgb[1], rgb[2], 176 / 255f);
+        for (var preview : new BufferedImage[]{decoded, decodedLarge}) {
+            var pixel = new Color(preview.getRGB(preview.getWidth() / 2, preview.getHeight() / 2), true);
+            assertEquals(expected.getRed(), pixel.getRed(), 2);
+            assertEquals(expected.getGreen(), pixel.getGreen(), 2);
+            assertEquals(expected.getBlue(), pixel.getBlue(), 2);
+            assertEquals(expected.getAlpha(), pixel.getAlpha());
+        }
         mvc.perform(get(image).with(two).param("thumbnail", "true")).andExpect(content().bytes(thumbnail));
+        mvc.perform(get(large).with(one)).andExpect(content().bytes(largeBytes));
         mvc.perform(get(image).with(two)).andExpect(content().bytes(original));
-        mvc.perform(get(path).with(two)).andExpect(jsonPath("$.photos[0].width").value(200))
-            .andExpect(jsonPath("$.photos[0].height").value(640));
+        mvc.perform(get(path).with(two)).andExpect(status().isOk()).andExpect(jsonPath("$.photos[0].width").value(400))
+            .andExpect(jsonPath("$.photos[0].height").value(1600));
+    }
+
+    private static byte[] linearRgbPng(BufferedImage source) throws Exception {
+        byte[] profile = ICC_Profile.getInstance(ColorSpace.CS_LINEAR_RGB).getData();
+        var compressed = new ByteArrayOutputStream();
+        try (var deflate = new DeflaterOutputStream(compressed)) {
+            deflate.write(profile);
+        }
+        var writer = ImageIO.getImageWritersByFormatName("png").next();
+        var params = writer.getDefaultWriteParam();
+        var metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(source), params);
+        String format = metadata.getNativeMetadataFormatName();
+        var root = new IIOMetadataNode(format);
+        var node = new IIOMetadataNode("iCCP");
+        node.setAttribute("profileName", "Linear RGB");
+        node.setAttribute("compressionMethod", "deflate");
+        node.setUserObject(compressed.toByteArray());
+        root.appendChild(node);
+        metadata.mergeTree(format, root);
+        var png = new ByteArrayOutputStream();
+        try (var stream = ImageIO.createImageOutputStream(png)) {
+            writer.setOutput(stream);
+            writer.write(null, new IIOImage(source, null, metadata), params);
+        } finally {
+            writer.dispose();
+        }
+        return png.toByteArray();
     }
 
     @Test void cookieSurvivesBrowserRestartAndLogoutUnsubscribesSession() throws Exception {

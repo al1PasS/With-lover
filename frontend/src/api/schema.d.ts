@@ -691,6 +691,8 @@ export interface paths {
             parameters: {
                 query?: {
                     thumbnail?: boolean;
+                    /** @description thumbnail 为 true 时请求大格预览 */
+                    large?: boolean;
                 };
                 header?: never;
                 path: {
@@ -764,6 +766,8 @@ export interface paths {
             parameters: {
                 query?: {
                     thumbnail?: boolean;
+                    /** @description thumbnail 为 true 时请求大格预览 */
+                    large?: boolean;
                 };
                 header?: never;
                 path: {
@@ -3913,6 +3917,8 @@ export interface components {
             id: string;
             src: string;
             thumbnail: string;
+            /** @description 跨两列网格使用的高清预览地址 */
+            largeThumbnail?: string;
             note: string;
             date: string;
             /** @description 已知时提供照片的像素宽度 */

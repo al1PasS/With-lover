@@ -96,6 +96,7 @@ function getDemoAlbums(): Stored[] {
           id: p.id,
           src: p.src,
           thumbnail: p.thumbnail || p.src,
+          largeThumbnail: p.largeThumbnail,
           note: p.note,
           date: p.date,
           width: p.width,

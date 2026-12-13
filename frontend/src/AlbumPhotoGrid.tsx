@@ -22,6 +22,7 @@ import { DotsSix, ImageSquare } from "@phosphor-icons/react";
 type GridPhoto = {
   id: string;
   thumbnail: string;
+  largeThumbnail?: string;
   width?: number;
   height?: number;
 };
@@ -51,6 +52,9 @@ function PhotoTile({
   open: PhotoGridProps["open"];
 }) {
   const [failed, setFailed] = useState(false);
+  const [largeFailed, setLargeFailed] = useState(false);
+  const featured = index % 7 === 0;
+  const largeThumbnail = featured && !largeFailed ? photo.largeThumbnail : undefined;
   const {
     setNodeRef,
     attributes,
@@ -71,7 +75,7 @@ function PhotoTile({
       {...(sortable ? listeners : {})}
       aria-pressed={sortable ? isDragging : undefined}
       aria-describedby={sortable ? attributes["aria-describedby"] : undefined}
-      className={`album-photo-tile${index % 7 === 0 ? " album-photo-featured" : ""}${isDragging ? " is-dragging" : ""}${isOver && sortable ? " is-drop-target" : ""}`}
+      className={`album-photo-tile${featured ? " album-photo-featured" : ""}${isDragging ? " is-dragging" : ""}${isOver && sortable ? " is-drop-target" : ""}`}
       style={{
         transform: transform
           ? `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scaleX}, ${transform.scaleY})`
@@ -87,14 +91,17 @@ function PhotoTile({
         <ImageSquare className="album-photo-placeholder" aria-hidden="true" />
       ) : (
         <img
-          src={photo.thumbnail}
+          src={largeThumbnail || photo.thumbnail}
           alt=""
           width={photo.width}
           height={photo.height}
           loading={index < 4 ? "eager" : "lazy"}
           decoding="async"
           draggable={false}
-          onError={() => setFailed(true)}
+          onError={() => {
+            if (largeThumbnail) setLargeFailed(true);
+            else setFailed(true);
+          }}
         />
       )}
       {isCover && (

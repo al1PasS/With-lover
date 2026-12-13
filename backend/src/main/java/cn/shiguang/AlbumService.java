@@ -16,6 +16,7 @@ import java.util.*;
 
 @Service
 class AlbumService {
+    private static final int THUMBNAIL_REVISION = 2;
     private final JdbcTemplate db;
     private final ActivityService activity;
     private final AlbumImages images;
@@ -31,7 +32,7 @@ class AlbumService {
     record AlbumUpdate(@NotBlank @Size(max=80) String title, @NotNull @Size(max=300) String description,
                        @Pattern(regexp="event|thing") String category) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Photo(String id,String src,String thumbnail,String note,String date,Integer width,Integer height) {}
+    record Photo(String id,String src,String thumbnail,String largeThumbnail,String note,String date,Integer width,Integer height) {}
     record Album(String id,String title,String description,String category,String date,String coverId,Photo cover,int photoCount) {}
     record Detail(Album album,List<Photo> photos) {}
     record Upload(List<Photo> photos,List<Integer> rejected) {}
@@ -112,9 +113,11 @@ class AlbumService {
             String photo=UUID.randomUUID().toString();
             var dimensions=image.dimensions();
             db.update("""
-                INSERT INTO album_photos(album_id,id,photo_date,mime_type,content,thumbnail,sort_order,width,height)
-                VALUES(?,?,?,'image/jpeg',?,?,?,?,?)
-                """,id,photo,date,image.content(),image.thumbnail(),++order,dimensions.width(),dimensions.height());
+                INSERT INTO album_photos(album_id,id,photo_date,mime_type,content,thumbnail,
+                    thumbnail_mime_type,thumbnail_revision,sort_order,width,height)
+                VALUES(?,?,?,'image/jpeg',?,?,'image/jpeg',?,?,?,?)
+                """,id,photo,date,image.content(),image.thumbnail(),THUMBNAIL_REVISION,++order,
+                dimensions.width(),dimensions.height());
             added.add(photo(false,id,photo,"",date,dimensions.width(),dimensions.height()));
         }
         activity.record("albums",id,"updated",title,"添加了 "+added.size()+" 张照片",
@@ -164,33 +167,47 @@ class AlbumService {
         activity.record("albums",id,"deleted",title,"删除了相册",ActivityService.route("albums",id));
     }
 
-    Image image(String id,String photo,boolean thumbnail) {
-        record ImageSource(Image image, boolean needsThumbnail, boolean needsDimensions) {}
-        var source=db.query("""
-            SELECT CASE WHEN ? THEN COALESCE(thumbnail_mime_type,mime_type) ELSE mime_type END,
-                   CASE WHEN ? THEN COALESCE(thumbnail,content) ELSE content END,
-                   static_src, thumbnail IS NULL, width IS NULL
-            FROM album_photos WHERE album_id=? AND id=?
-            """, (rs,n)->new ImageSource(new Image(rs.getString(1),rs.getBytes(2),rs.getString(3)),
-                rs.getBoolean(4),rs.getBoolean(5)),thumbnail,thumbnail,id,photo)
+    Image image(String id,String photo) {
+        return db.query("SELECT mime_type,content,static_src FROM album_photos WHERE album_id=? AND id=?",
+            (rs,n)->new Image(rs.getString(1),rs.getBytes(2),rs.getString(3)),id,photo)
             .stream().findFirst().orElseThrow(AlbumService::missing);
-        Image image=source.image();
-        if (!thumbnail || image.redirect()!=null) return image;
-        if (source.needsThumbnail()) {
-            var preview=images.albumThumbnail(image.content());
-            var size=images.dimensions(preview.content());
+    }
+
+    Image preview(String id,String photo,AlbumImages.AlbumPreview variant) {
+        boolean large = variant == AlbumImages.AlbumPreview.LARGE;
+        record ImageSource(Image image, boolean cached) {}
+        var source=db.query("""
+            SELECT COALESCE(cached_mime,mime_type), COALESCE(cached,content), static_src, cached IS NOT NULL
+            FROM (
+                SELECT mime_type,content,static_src,
+                    CASE WHEN ? THEN large_thumbnail WHEN thumbnail_revision=? THEN thumbnail END AS cached,
+                    CASE WHEN ? THEN large_thumbnail_mime_type
+                         WHEN thumbnail_revision=? THEN thumbnail_mime_type END AS cached_mime
+                FROM album_photos WHERE album_id=? AND id=?
+            ) photo
+            """, (rs,n)->new ImageSource(new Image(rs.getString(1),rs.getBytes(2),rs.getString(3)),
+                rs.getBoolean(4)),large,THUMBNAIL_REVISION,large,THUMBNAIL_REVISION,id,photo)
+            .stream().findFirst().orElseThrow(AlbumService::missing);
+        Image image = source.image();
+        if (source.cached() || image.redirect()!=null) return image;
+
+        var preview = images.albumThumbnail(image.content(), variant);
+        var size = images.dimensions(image.content());
+        Integer width = size == null ? null : size.width(), height = size == null ? null : size.height();
+        if (large) {
             db.update("""
-                UPDATE album_photos SET thumbnail=?,thumbnail_mime_type=?,width=COALESCE(width,?),height=COALESCE(height,?)
-                WHERE album_id=? AND id=? AND thumbnail IS NULL
-                """,preview.content(),preview.mime(),size==null?null:size.width(),size==null?null:size.height(),id,photo);
-            return new Image(preview.mime(),preview.content(),null);
+                UPDATE album_photos SET large_thumbnail=?,large_thumbnail_mime_type=?,
+                    width=COALESCE(width,?),height=COALESCE(height,?)
+                WHERE album_id=? AND id=? AND large_thumbnail IS NULL
+                """,preview.content(),preview.mime(),width,height,id,photo);
+        } else {
+            db.update("""
+                UPDATE album_photos SET thumbnail=?,thumbnail_mime_type=?,thumbnail_revision=?,
+                    width=COALESCE(width,?),height=COALESCE(height,?)
+                WHERE album_id=? AND id=? AND (thumbnail_revision IS DISTINCT FROM ? OR thumbnail IS NULL)
+                """,preview.content(),preview.mime(),THUMBNAIL_REVISION,width,height,id,photo,THUMBNAIL_REVISION);
         }
-        if (source.needsDimensions()) {
-            var size=images.dimensions(image.content());
-            if (size!=null) db.update("UPDATE album_photos SET width=?,height=? WHERE album_id=? AND id=? AND width IS NULL",
-                size.width(),size.height(),id,photo);
-        }
-        return image;
+        return new Image(preview.mime(),preview.content(),null);
     }
 
     private String lock(String id) {
@@ -200,7 +217,8 @@ class AlbumService {
     }
     private static Photo photo(boolean publicRead,String album,String id,String note,String date,Integer width,Integer height) {
         String src="/api/v1"+(publicRead?"/public":"")+"/albums/"+encode(album)+"/photos/"+encode(id);
-        return new Photo(id,src,src+"?thumbnail=true",note,date,width,height);
+        String thumbnail = src + "?thumbnail=true";
+        return new Photo(id,src,thumbnail,thumbnail+"&large=true",note,date,width,height);
     }
     private static String encode(String id) { return UriUtils.encodePathSegment(id, StandardCharsets.UTF_8); }
     private static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND,"相册或照片已删除"); }

@@ -222,6 +222,7 @@ paths:
     get:
       parameters: &thumbnail
         - { name: thumbnail, in: query, schema: { type: boolean, default: false } }
+        - { name: large, in: query, description: thumbnail 为 true 时请求大格预览, schema: { type: boolean, default: false } }
       responses: &photoResponse
         "200":
           description: 经过授权的图片数据，private, no-store
@@ -1347,6 +1348,7 @@ components:
         id: { type: string }
         src: { type: string }
         thumbnail: { type: string }
+        largeThumbnail: { type: string, description: 跨两列网格使用的高清预览地址 }
         note: { type: string }
         date: { type: string }
         width: { type: integer, minimum: 1, description: 已知时提供照片的像素宽度 }
