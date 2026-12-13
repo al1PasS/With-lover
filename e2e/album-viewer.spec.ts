@@ -154,7 +154,7 @@ test("edits the type and description, and reveals photos a batch at a time on mo
 });
 
 function cardRects(cards: Element[]) {
-  return cards.slice(0, 4).map((card) => {
+  return cards.map((card) => {
     const { x, y, width, height, right, bottom } = card.getBoundingClientRect();
     return { x, y, width, height, right, bottom };
   });
@@ -167,12 +167,14 @@ function expectUniformCards([first, ...rest]: ReturnType<typeof cardRects>) {
   }
 }
 
-test("photo rows adapt to the viewport and measure photos from older albums", async ({ page }, info) => {
+test("album details use the original three-column desktop and two-column mobile grid", async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.addInitScript(() => {
     sessionStorage.setItem("shiguang:demo-user", "测试成员");
-    const photos = [[640, 400], [300, 480], [800, 200], [450, 450], [480, 640]].map(([width, height], index) => {
-      const thumb = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${["#b96e54", "#64837d", "#927d6c", "#a47780", "#678096"][index]}"/></svg>`)}`;
+    const shapes = [[640, 400], [300, 480], [800, 200], [450, 450], [480, 640]];
+    const colors = ["#b96e54", "#64837d", "#927d6c", "#a47780", "#678096"];
+    const photos = [...shapes, ...shapes].map(([width, height], index) => {
+      const thumb = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${colors[index % colors.length]}"/></svg>`)}`;
       return { id: `shape-${index}`, src: thumb, thumbnail: thumb, note: "", date: "2026-01-01", ...(index === 1 ? {} : { width, height }) };
     });
     localStorage.setItem("shiguang:albums", JSON.stringify([{
@@ -181,23 +183,40 @@ test("photo rows adapt to the viewport and measure photos from older albums", as
   });
   await page.goto("/albums/mixed-layout");
   const tiles = page.locator(".album-photo-tile");
-  await expect(tiles).toHaveCount(5);
-  await expect.poll(() => tiles.nth(1).evaluate((tile) => parseFloat(getComputedStyle(tile).aspectRatio))).toBe(0.625);
-  await expect(tiles.nth(1).locator("img")).toHaveCSS("object-fit", "contain");
-  const [landscape, portrait, panorama] = await tiles.evaluateAll(cardRects);
-  expect(landscape.y).toBeCloseTo(portrait.y);
-  expect(landscape.width).toBeGreaterThan(portrait.width * 2);
-  expect(panorama.width).toBeGreaterThan(landscape.width);
-  expect(Math.abs(panorama.width / panorama.height - 4)).toBeLessThan(0.04);
+  await expect(tiles).toHaveCount(10);
+  await expect(tiles.nth(1).locator("img")).toHaveJSProperty("naturalWidth", 300);
+  await expect(tiles.nth(1).locator("img")).toHaveCSS("object-fit", "cover");
+  const mobile = await tiles.evaluateAll(cardRects);
+  expect(mobile[0].height).toBe(250);
+  expect(mobile[1].height).toBe(180);
+  expect(mobile[1].y - mobile[0].bottom).toBeCloseTo(8);
+  expectUniformCards(mobile.slice(1, 7));
+  expect(mobile[1].y).toBeCloseTo(mobile[2].y);
+  expect(mobile[2].x - mobile[1].right).toBeCloseTo(8);
+  expect(mobile[0].right).toBeCloseTo(mobile[2].right);
+  expectUniformCards([mobile[0], mobile[7]]);
+  expect(mobile[8].y - mobile[7].bottom).toBeCloseTo(8);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-  await page.screenshot({ path: info.outputPath("responsive-album-mobile.png"), fullPage: true });
+  await page.screenshot({ path: info.outputPath("original-album-mobile.png") });
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(async () => (await tiles.nth(0).boundingBox())!.width).toBeGreaterThan(landscape.width);
+  await expect(tiles.first()).toHaveCSS("min-height", "340px");
+  const desktop = await tiles.evaluateAll(cardRects);
+  expect(desktop[0].height).toBe(340);
+  expect(desktop[1].y).toBeCloseTo(desktop[0].y);
+  expect(desktop[1].x - desktop[0].right).toBeCloseTo(12);
+  expectUniformCards(desktop.slice(2, 7));
+  expect(desktop[2].height).toBe(230);
+  expect(desktop[2].y - desktop[0].bottom).toBeCloseTo(12);
+  expect(desktop[4].y).toBeCloseTo(desktop[2].y);
+  expect(desktop[4].right).toBeCloseTo(desktop[1].right);
+  expect(desktop[8].y).toBeCloseTo(desktop[5].y);
+  expect(desktop[7].y - desktop[8].bottom).toBeCloseTo(12);
+  expectUniformCards([desktop[0], desktop[7]]);
   expect(await tiles.evaluateAll((elements) => elements.map((el) => el.id))).toEqual(
-    Array.from({ length: 5 }, (_, index) => `activity-shape-${index}`),
+    Array.from({ length: 10 }, (_, index) => `activity-shape-${index}`),
   );
-  await page.screenshot({ path: info.outputPath("responsive-album-desktop.png"), fullPage: true });
+  await page.screenshot({ path: info.outputPath("original-album-desktop.png") });
 });
 
 test("a touch hold reorders the album while a quick swipe scrolls and a tap opens the photo", async ({ page }) => {
@@ -261,22 +280,24 @@ test("a touch hold reorders the album while a quick swipe scrolls and a tap open
   await viewer.getByRole("button", { name: "关闭照片" }).tap();
   await expect(second).toHaveAccessibleName("查看第 2 张照片，封面");
   await expect(first).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(second).toBeFocused();
   await page.keyboard.press("Space");
   await expect(grid).toHaveClass(/is-sorting/);
-  await expect(page.locator(".album-drag-preview")).toContainText("第 1 位");
+  await expect(page.locator(".album-drag-preview")).toContainText("第 2 位");
   await waitForKeyboardDrag(page);
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".album-drag-preview")).toContainText("第 2 位");
-  await page.keyboard.press("Space");
-  await expect(first).toHaveAccessibleName("查看第 2 张照片");
-  await expect(first).toBeFocused();
-  await page.keyboard.press("Space");
-  await expect(page.locator(".album-drag-preview")).toContainText("第 2 位");
-  await waitForKeyboardDrag(page);
-  await page.keyboard.press("ArrowDown");
   await expect(page.locator(".album-drag-preview")).toContainText("第 3 位");
   await page.keyboard.press("Space");
-  await expect(first).toHaveAccessibleName("查看第 3 张照片");
+  await expect(second).toHaveAccessibleName("查看第 3 张照片，封面");
+  await expect(second).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".album-drag-preview")).toContainText("第 3 位");
+  await waitForKeyboardDrag(page);
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator(".album-drag-preview")).toContainText("第 1 位");
+  await page.keyboard.press("Space");
+  await expect(second).toHaveAccessibleName("查看第 1 张照片，封面");
 });
 
 function waitForKeyboardDrag(page: import("../frontend/node_modules/@playwright/test/index").Page) {
