@@ -28,6 +28,7 @@ const labels: Record<string, string> = {
   places: "足迹",
   cover: "首页",
   garden: "一起玩",
+  games: "游戏厅",
   music: "背景音乐",
 };
 let demoMusicActivities: Activity[] = [];
@@ -140,7 +141,7 @@ export function demoSettingActivity(
         "milestone",
         a.name,
         `成长到了第 ${a.level} 级`,
-        "/play",
+        "/play/garden",
       );
     return;
   }

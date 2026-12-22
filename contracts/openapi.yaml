@@ -8,6 +8,49 @@ servers:
 security:
   - session: []
 paths:
+  /games:
+    get:
+      description: 两位成员的分游戏成绩与信箱。未集齐两封信前不返回本轮答案。
+      responses: &gameHall
+        "200":
+          description: 私有游戏厅
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GameHall" }
+        "401": { description: 需要登录 }
+  /games/letters:
+    post:
+      description: 寄出五个选择和五个预测。第二人提交时一起结算。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GameLetter" }
+      responses:
+        <<: *gameHall
+        "400": { description: 选择格式无效 }
+        "403": { description: 需要 CSRF }
+        "409": { description: 本轮已提交或已更新 }
+  /games/{game}/moves:
+    post:
+      description: 首次出牌时服务端洗牌，重复最后一步可重试。只返回翻开过的牌，完成后才记分。
+      parameters:
+        - { name: game, in: path, required: true, schema: { type: string, enum: [memory, duel] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GameMove" }
+      responses:
+        "200":
+          description: 本局的操作与揭开的牌面
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GameTurn" }
+        "400": { description: 无效动作 }
+        "401": { description: 需要登录 }
+        "403": { description: 需要 CSRF }
+        "409": { description: 对局或步骤不匹配 }
   /auth/members:
     get:
       description: 当前双人空间的稳定账号 ID 与显示昵称，不返回登录用户名。
@@ -1101,6 +1144,56 @@ components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: SESSION }
   schemas:
+    GameHall:
+      type: object
+      required: [standings, mailbox]
+      properties:
+        standings:
+          type: array
+          items:
+            type: object
+            required: [game, name, mine, best, last, plays]
+            properties:
+              game: { type: string, enum: [letters, memory, duel] }
+              name: { type: string }
+              mine: { type: boolean }
+              best: { type: integer, nullable: true }
+              last: { type: integer, nullable: true }
+              plays: { type: integer }
+        mailbox:
+          type: object
+          required: [round, status, result]
+          properties:
+            round: { type: integer }
+            status: { type: string, enum: [open, sent, received] }
+            result:
+              type: object
+              nullable: true
+              required: [round, mine, theirs]
+              properties:
+                round: { type: integer }
+                mine: { type: string }
+                theirs: { type: string }
+    GameLetter:
+      type: object
+      required: [round, choices]
+      properties:
+        round: { type: integer, minimum: 1 }
+        choices: { type: string, pattern: "^[01]{10}$" }
+    GameMove:
+      type: object
+      required: [id, turn, choice]
+      properties:
+        id: { type: string, format: uuid }
+        turn: { type: integer, minimum: 0, maximum: 35 }
+        choice: { type: integer, minimum: 0, maximum: 15 }
+    GameTurn:
+      type: object
+      required: [moves, faces, score]
+      properties:
+        moves: { type: array, items: { type: integer } }
+        faces: { type: array, items: { type: integer } }
+        score: { type: integer, nullable: true }
     PlaceImageVariant:
       type: object
       required: [url, width, height]

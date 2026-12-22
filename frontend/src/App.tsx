@@ -89,7 +89,7 @@ import {
   type Place,
   type PrivacyPolicy,
 } from "./types";
-import { PlayPage, RecordsPage, VisitorGate, WishesPage } from "./LittleWorld";
+import { RecordsPage, VisitorGate, WishesPage } from "./LittleWorld";
 import {
   MAX_IMAGE_MB,
   PHOTO_ACCEPT,
@@ -100,6 +100,7 @@ type RecentMemory = components["schemas"]["RecentMemory"];
 type MemoryNeighbors =
   paths["/memories/{id}/neighbors"]["get"]["responses"][200]["content"]["application/json"];
 
+const Arcade = lazy(() => import("./games/Arcade"));
 const AlbumsPage = lazy(() => import("./Albums"));
 
 const nav = [
@@ -1250,7 +1251,7 @@ export default function App() {
               </Link>
               <Link role="menuitem" to="/play">
                 <GameController />
-                一起玩<span>扭蛋与共同养成</span>
+                一起玩<span>小游戏与双人榜</span>
               </Link>
               <Link role="menuitem" to="/wishes">
                 <ListChecks />
@@ -1436,7 +1437,7 @@ export default function App() {
                       <GameController weight="duotone" />
                       <span>
                         <strong>一起玩</strong>
-                        <small>养一株小芽，决定今晚吃什么</small>
+                        <small>默契来信、翻牌与猜拳</small>
                       </span>
                     </Link>
                     <Link to="/wishes">
@@ -1636,8 +1637,14 @@ export default function App() {
                 onLogin={() => setModal("login")}
               />
             )}
-            {pathname === "/play" && (
-              <PlayPage user={user} onLogin={() => setModal("login")} />
+            {(pathname === "/play" || pathname.startsWith("/play/")) && (
+              user ? (
+                <Suspense fallback={<div className="skeleton" aria-label="正在打开游戏厅" />}>
+                  <Arcade key={user} user={user} />
+                </Suspense>
+              ) : (
+                <VisitorGate title="小游戏先替我们保守秘密" onLogin={() => setModal("login")} />
+              )
             )}
             {pathname === "/wishes" && (
               <WishesPage
@@ -2026,7 +2033,8 @@ export default function App() {
               "/play",
               "/wishes",
             ].includes(pathname) &&
-              !pathname.startsWith("/albums/") && (
+              !pathname.startsWith("/albums/") &&
+              !pathname.startsWith("/play/") && (
                 <div className="empty">
                   <h1>这一页，还没有写下故事。</h1>
                   <Link to="/">回到首页</Link>

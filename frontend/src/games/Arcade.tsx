@@ -1,0 +1,322 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CaretRight,
+  Crown,
+  GameController,
+  Leaf,
+  Users,
+  Trophy,
+  BowlFood,
+  Play,
+  ArrowClockwise,
+} from "@phosphor-icons/react";
+import { GachaGame, GardenGame } from "../LittleWorld";
+import { demo, getHall } from "./gamesApi";
+import { games, titles, type Game, type Hall, type Solo } from "./rules";
+import Letters from "./Letters";
+import SoloGame from "./SoloGame";
+import { MailScene, BearScene, StarsScene } from "./Art";
+import "./arcade.css";
+
+function useHall(user: string, game?: Game) {
+  const [hall, update] = useState<Hall>();
+  const [error, setError] = useState("");
+  const reading = useRef<AbortController | null>(null);
+  const receive = useCallback((value: Hall) => {
+    reading.current?.abort();
+    update(value);
+    setError("");
+  }, []);
+  const reload = useCallback(async () => {
+    reading.current?.abort();
+    const controller = new AbortController();
+    reading.current = controller;
+    try {
+      const next = await getHall(user, controller.signal);
+      if (!controller.signal.aborted) receive(next);
+    } catch (e) {
+      if (!controller.signal.aborted) setError((e as Error).message);
+    }
+  }, [user, receive]);
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden) void reload();
+    };
+    void reload();
+    const timer = window.setInterval(
+      refresh,
+      game === "letters" ? 6000 : 30000,
+    );
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    if (demo) window.addEventListener("storage", refresh);
+    return () => {
+      reading.current?.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [game, reload]);
+  return { hall, receive, reload, error };
+}
+
+function Board({
+  hall,
+  game,
+  onChange,
+}: {
+  hall: Hall;
+  game: Game;
+  onChange?: (value: Game) => void;
+}) {
+  const standings = hall.standings.filter((s) => s.game === game);
+  return (
+    <aside className="arc-board" aria-label="双人排行榜">
+      <h2>
+        <Trophy weight="duotone" size={24} />
+        双人排行榜
+      </h2>
+      {onChange && (
+        <div className="arc-tabs" role="group" aria-label="选择排行榜">
+          {games.map((g, i) => (
+            <button
+              key={g}
+              aria-pressed={game === g}
+              onClick={() => onChange(g)}
+            >
+              {["来信", "翻牌", "猜拳"][i]}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="arc-rank arc-rank-label">
+        <span>玩家</span>
+        <span>最近</span>
+        <span>最高分</span>
+      </div>
+      {standings.map((row, i) => {
+        const first = row.best !== null && standings[0].best === row.best;
+        return (
+          <div key={String(row.mine)} className="arc-rank">
+            <div>
+              {first ? (
+                <Crown weight="fill" size={21} aria-label="第一名" />
+              ) : (
+                <span className="arc-rank-index">
+                  {row.best === null ? "–" : i + 1}
+                </span>
+              )}
+              <div>
+                <strong title={row.name}>{row.name}</strong>
+                <small>
+                  {row.mine ? "我 · " : ""}
+                  {row.plays ? row.plays + " 局" : "尚未挑战"}
+                </small>
+              </div>
+            </div>
+            <span>{row.last ?? "–"}</span>
+            <b>{row.best ?? "–"}</b>
+          </div>
+        );
+      })}
+      <p>
+        {!standings.some((s) => s.plays)
+          ? "完成第一局，点亮你们的榜单。"
+          : "按个人最高分排名，同分并列。"}
+      </p>
+    </aside>
+  );
+}
+
+function Challenge({ game, hall }: { game: Solo; hall: Hall }) {
+  const best = hall.standings.find((s) => s.game === game && s.mine)?.best;
+  return (
+    <Link className={"arc-challenge arc-" + game} to={"/play/" + game}>
+      <div>{game === "memory" ? <StarsScene /> : <BearScene />}</div>
+      <section>
+        <h2>{titles[game]}</h2>
+        <p>
+          {game === "memory"
+            ? "记住星星的位置，找齐八对图案。"
+            : "每种手势两张牌，猜猜小熊还剩什么。"}
+        </p>
+        <div>
+          <small>
+            {best == null
+              ? game === "memory"
+                ? "记忆挑战 · 18 次机会"
+                : "策略对战 · 6 回合"
+              : "我的最高分　" + best}
+          </small>
+          <span>
+            <Play weight="fill" />
+            开玩
+          </span>
+        </div>
+      </section>
+    </Link>
+  );
+}
+
+function Lobby({ hall }: { hall: Hall }) {
+  const [tab, setTab] = useState<Game>("letters");
+  const { status, result } = hall.mailbox;
+  const opened = status === "open" ? result : null;
+  const action =
+    status === "sent"
+      ? "查看信箱"
+      : status === "received"
+        ? "去回信"
+        : result
+          ? "揭晓答案"
+          : "开始游戏";
+  return (
+    <>
+      <div className="arc-heading">
+        <h1>
+          <GameController weight="duotone" />
+          双人游戏厅
+        </h1>
+        <a href="#scoreboard">
+          <Trophy />
+          排行榜
+        </a>
+      </div>
+      <Link to="/play/letters" className="arc-feature">
+        <MailScene />
+        <div className="arc-copy">
+          <span>
+            <Users size={18} weight="fill" />
+            双人接力<span>·</span>第 {opened?.round ?? hall.mailbox.round} 封
+          </span>
+          <h2>默契来信</h2>
+          <p>
+            {status === "sent"
+              ? "你的信已寄出，等对方回信就能拆开。"
+              : status === "received"
+                ? "收到一封挑战，回信就能揭晓答案。"
+                : opened
+                  ? "两封信都到了，看看这次谁更懂对方。"
+                  : "五道约会选择题，猜猜对方会怎么选。"}
+          </p>
+          <span className="primary">
+            {action}
+            <ArrowRight weight="bold" />
+          </span>
+        </div>
+      </Link>
+      <div className="arc-shelf">
+        <Challenge game="memory" hall={hall} />
+        <Challenge game="duel" hall={hall} />
+        <div id="scoreboard">
+          <Board hall={hall} game={tab} onChange={setTab} />
+        </div>
+      </div>
+      <h2 className="arc-break">日常小乐趣</h2>
+      <div className="arc-daily">
+        <Link to="/play/garden">
+          <Leaf weight="duotone" />
+          <div>
+            <h3>我们的小芽</h3>
+            <p>浇浇水，晒晒太阳</p>
+          </div>
+          <CaretRight />
+        </Link>
+        <Link to="/play/gacha">
+          <BowlFood weight="duotone" />
+          <div>
+            <h3>今晚吃什么</h3>
+            <p>转一次晚饭扭蛋</p>
+          </div>
+          <CaretRight />
+        </Link>
+      </div>
+    </>
+  );
+}
+
+function Games({ user, game }: { user: string; game?: Game }) {
+  const { hall, error, reload, receive } = useHall(user, game);
+  return (
+    <>
+      {error && (
+        <p className="arc-error" role="alert">
+          {error}{" "}
+          <button onClick={reload}>
+            <ArrowClockwise />
+            重新加载
+          </button>
+        </p>
+      )}
+      {!hall ? (
+        !error && <div className="skeleton" aria-label="正在读取成绩" />
+      ) : !game ? (
+        <Lobby hall={hall} />
+      ) : (
+        <div className="arc-room">
+          <div className={"arc-stage arc-" + game}>
+            {game === "letters" ? (
+              <Letters
+                user={user}
+                mailbox={hall.mailbox}
+                receive={receive}
+                reload={reload}
+              />
+            ) : (
+              <SoloGame user={user} game={game} reload={reload} key={game} />
+            )}
+          </div>
+          <Board hall={hall} game={game} />
+        </div>
+      )}
+      {demo && (
+        <p className="arc-demo">
+          演示成绩只保存在当前浏览器。
+          {game === "letters" && "退出后用另一个示例昵称登录即可回信。"}
+        </p>
+      )}
+    </>
+  );
+}
+
+export default function Arcade({ user }: { user: string }) {
+  const { pathname } = useLocation();
+  const slug = pathname.slice(6).replace(/\/$/, "");
+  const title = Object.prototype.hasOwnProperty.call(titles, slug)
+    ? titles[slug as keyof typeof titles]
+    : "";
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const before = document.title;
+    document.title = (title || "双人游戏厅") + " · 拾光";
+    return () => {
+      document.title = before;
+    };
+  }, [pathname, title]);
+  return (
+    <div className="arcade">
+      {slug && (
+        <div className="arc-back">
+          <Link to="/play">
+            <ArrowLeft />
+            返回游戏厅
+          </Link>
+          <h1>{title || "没有找到这个游戏"}</h1>
+        </div>
+      )}
+      {slug === "garden" ? (
+        <GardenGame />
+      ) : slug === "gacha" ? (
+        <GachaGame />
+      ) : (
+        (!slug || title) && (
+          <Games user={user} game={games.find((g) => g === slug)} />
+        )
+      )}
+    </div>
+  );
+}

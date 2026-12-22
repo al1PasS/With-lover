@@ -7,14 +7,12 @@ import {
   Heart,
   Microphone,
   NotePencil,
-  PawPrint,
   Plus,
   Sparkle,
   Trash,
   X,
   Drop,
   SunHorizon,
-  Trophy,
   Leaf,
   LockSimple,
 } from "@phosphor-icons/react";
@@ -617,53 +615,191 @@ export function WishesPage({
   );
 }
 
-export function PlayPage({ user, onLogin }: { user: string | null; onLogin: () => void }) {
-  const { value: garden, save: saveGarden } = useSharedState<Garden>("garden", { name: "小芽", kind: "plant", level: 1, water: 58, sunlight: 46, mood: 62, growth: 12, lastActions: {} }, Boolean(user));
-  const { value: gacha } = useSharedState("gacha", initialGacha, Boolean(user));
-  const [pick, setPick] = useState("按一下，让今天的晚饭自己决定");
-  const [round, setRound] = useState({ mine: "待选择", theirs: "等待中", result: "选一个手势，开始这一轮" });
-  const [score, setScore] = useState({ mine: 0, theirs: 0, draws: 0 });
+export function GardenGame() {
+  const {
+    value: garden,
+    save: saveGarden,
+    loaded,
+    error,
+    reload,
+  } = useSharedState<Garden>(
+    "garden",
+    {
+      name: "小芽",
+      kind: "plant",
+      level: 1,
+      water: 58,
+      sunlight: 46,
+      mood: 62,
+      growth: 12,
+      lastActions: {},
+    },
+    true,
+  );
   const [gardenNote, setGardenNote] = useState("今天也来看看小芽吧");
-  if (!user) return <><PageTitle title="认真生活，也认真玩。" copy="一起养大一株小植物，晚饭交给扭蛋，偶尔来一局小小的胜负。"/><VisitorGate title="小游戏先替我们保守秘密" onLogin={onLogin}/></>;
-  function draw() { const choose = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)]; setPick(`${choose(gacha.kinds)}，${choose(gacha.shops)}，${choose(gacha.dishes)}`); }
-  const safeGarden = { water: garden.water ?? 58, sunlight: garden.sunlight ?? 46, mood: garden.mood ?? 62, growth: garden.growth ?? 12, lastActions: garden.lastActions ?? {} };
-  function care(action: "water" | "sun" | "talk") {
-    if (!user) return onLogin();
+  const [busy, setBusy] = useState(false);
+  if (error)
+    return (
+      <p role="alert">
+        {error} <button onClick={reload}>重试</button>
+      </p>
+    );
+  if (!loaded) return <div className="skeleton" />;
+  const safeGarden = {
+    water: garden.water ?? 58,
+    sunlight: garden.sunlight ?? 46,
+    mood: garden.mood ?? 62,
+    growth: garden.growth ?? 12,
+    lastActions: garden.lastActions ?? {},
+  };
+  async function care(action: "water" | "sun" | "talk") {
+    if (busy) return;
     const today = new Date().toISOString().slice(0, 10);
-    if (safeGarden.lastActions[action] === today) { setGardenNote(action === "water" ? "今天已经浇过水啦" : action === "sun" ? "今天已经晒过太阳啦" : "今天已经说过悄悄话啦"); return; }
+    if (safeGarden.lastActions[action] === today) {
+      setGardenNote(
+        action === "water"
+          ? "今天已经浇过水啦"
+          : action === "sun"
+            ? "今天已经晒过太阳啦"
+            : "今天已经说过悄悄话啦",
+      );
+      return;
+    }
     const next = {
       ...garden,
       water: Math.min(100, safeGarden.water + (action === "water" ? 22 : 3)),
-      sunlight: Math.min(100, safeGarden.sunlight + (action === "sun" ? 22 : 2)),
+      sunlight: Math.min(
+        100,
+        safeGarden.sunlight + (action === "sun" ? 22 : 2),
+      ),
       mood: Math.min(100, safeGarden.mood + (action === "talk" ? 24 : 4)),
       growth: safeGarden.growth + 5,
       level: Math.min(6, Math.floor((safeGarden.growth + 5) / 25) + 1),
       lastActions: { ...safeGarden.lastActions, [action]: today },
     };
-    setGardenNote(action === "water" ? "叶子喝饱水，变得亮晶晶" : action === "sun" ? "暖暖的阳光落在新叶上" : "小芽听见了，心情变得很好");
-    void saveGarden(next);
+    setBusy(true);
+    try {
+      await saveGarden(next);
+      setGardenNote(
+        action === "water"
+          ? "叶子喝饱水，变得亮晶晶"
+          : action === "sun"
+            ? "暖暖的阳光落在新叶上"
+            : "小芽听见了，心情变得很好",
+      );
+    } catch (e) {
+      setGardenNote((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
-  function playHand(mine: string) {
-    const theirs = options[Math.floor(Math.random() * options.length)];
-    const wins = (mine === "石头" && theirs === "剪刀") || (mine === "剪刀" && theirs === "布") || (mine === "布" && theirs === "石头");
-    if (mine === theirs) { setRound({ mine, theirs, result: "平局，再来一轮刚刚好" }); setScore((s) => ({ ...s, draws: s.draws + 1 })); }
-    else if (wins) { setRound({ mine, theirs, result: "你赢啦，这一手选得真准" }); setScore((s) => ({ ...s, mine: s.mine + 1 })); }
-    else { setRound({ mine, theirs, result: "这一轮对方赢了，下一轮再追上" }); setScore((s) => ({ ...s, theirs: s.theirs + 1 })); }
-  }
-  const options = ["石头", "剪刀", "布"];
-  return <>
-    <PageTitle title="认真生活，也认真玩。" copy="一起养大一株小植物，晚饭交给扭蛋，偶尔来一局小小的胜负。" />
-    <LoginGate user={user} onLogin={onLogin}/>
-    <div className="play-grid">
-      <section className="garden-card">
-        <div className="garden-scene"><div className="garden-sun"/><span className="garden-sparkle one"/><span className="garden-sparkle two"/><div className={`plant level-${Math.min(garden.level, 4)}`}><span/><span/><span/><span/><i/><b/></div><div className="plant-shadow"/></div>
-        <div className="garden-care"><span>我们共同照顾的</span><div className="garden-name"><div><h2>{garden.name}</h2><small>第 {garden.level} 级 · 成长值 {safeGarden.growth}</small></div><Leaf weight="duotone"/></div><p className="garden-note">{gardenNote}</p>
-          <div className="garden-status"><span><Drop weight="fill"/><b>{safeGarden.water}</b><small>水分</small></span><span><SunHorizon weight="fill"/><b>{safeGarden.sunlight}</b><small>阳光</small></span><span><Heart weight="fill"/><b>{safeGarden.mood}</b><small>心情</small></span></div>
-          <div className="garden-actions"><button onClick={() => care("water")}><Drop/>浇水</button><button onClick={() => care("sun")}><SunHorizon/>晒太阳</button><button onClick={() => care("talk")}><Heart/>说说话</button></div>
+  return (
+    <section className="garden-card">
+      <div className="garden-scene">
+        <div className="garden-sun" />
+        <span className="garden-sparkle one" />
+        <span className="garden-sparkle two" />
+        <div className={`plant level-${Math.min(garden.level, 4)}`}>
+          <span />
+          <span />
+          <span />
+          <span />
+          <i />
+          <b />
         </div>
-      </section>
-      <section className="gacha-card"><div className="gacha-machine"><div className="gacha-window"><span>吃</span><span>什</span><span>么</span></div><button aria-label="转动扭蛋机" onClick={draw}><ArrowClockwise weight="bold"/></button></div><div><h2>今晚吃什么</h2><p>{pick}</p><button className="primary" onClick={draw}>转一次扭蛋</button></div></section>
-      <section className="mini-game"><div className="game-intro"><PawPrint size={34} weight="duotone"/><h2>三秒猜拳</h2><p>选一个手势，看看这一轮谁更有运气。</p><div className="score-board"><span>你 <b>{score.mine}</b></span><span>平局 <b>{score.draws}</b></span><span>对方 <b>{score.theirs}</b></span></div></div><div className="round-stage"><div className="hands"><strong><small>你出了</small>{round.mine}</strong><span>对</span><strong><small>对方出了</small>{round.theirs}</strong></div><div className="round-result"><Trophy weight="duotone"/>{round.result}</div></div><div className="hand-actions"><span>请选择</span>{options.map((x) => <button key={x} onClick={() => playHand(x)}>{x}</button>)}</div></section>
-    </div>
-  </>;
+        <div className="plant-shadow" />
+      </div>
+      <div className="garden-care">
+        <span>我们共同照顾的</span>
+        <div className="garden-name">
+          <div>
+            <h2>{garden.name}</h2>
+            <small>
+              第 {garden.level} 级 · 成长值 {safeGarden.growth}
+            </small>
+          </div>
+          <Leaf weight="duotone" />
+        </div>
+        <p role="status" className="garden-note">
+          {gardenNote}
+        </p>
+        <div className="garden-status">
+          <span>
+            <Drop weight="fill" />
+            <b>{safeGarden.water}</b>
+            <small>水分</small>
+          </span>
+          <span>
+            <SunHorizon weight="fill" />
+            <b>{safeGarden.sunlight}</b>
+            <small>阳光</small>
+          </span>
+          <span>
+            <Heart weight="fill" />
+            <b>{safeGarden.mood}</b>
+            <small>心情</small>
+          </span>
+        </div>
+        <div className="garden-actions">
+          <button disabled={busy} onClick={() => care("water")}>
+            <Drop />
+            浇水
+          </button>
+          <button disabled={busy} onClick={() => care("sun")}>
+            <SunHorizon />
+            晒太阳
+          </button>
+          <button disabled={busy} onClick={() => care("talk")}>
+            <Heart />
+            说说话
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function GachaGame() {
+  const {
+    value: gacha,
+    loaded,
+    error,
+    reload,
+  } = useSharedState("gacha", initialGacha, true);
+  const [pick, setPick] = useState("按一下，让今天的晚饭自己决定");
+  if (error)
+    return (
+      <p role="alert">
+        {error} <button onClick={reload}>重试</button>
+      </p>
+    );
+  if (!loaded) return <div className="skeleton" />;
+  function draw() {
+    const choose = <T,>(arr: T[]) =>
+      arr[Math.floor(Math.random() * arr.length)];
+    setPick(
+      `${choose(gacha.kinds)}，${choose(gacha.shops)}，${choose(gacha.dishes)}`,
+    );
+  }
+  return (
+    <section className="gacha-card">
+      <div className="gacha-machine">
+        <div className="gacha-window">
+          <span>吃</span>
+          <span>什</span>
+          <span>么</span>
+        </div>
+        <button aria-label="转动扭蛋机" onClick={draw}>
+          <ArrowClockwise weight="bold" />
+        </button>
+      </div>
+      <div>
+        <h2>今晚吃什么</h2>
+        <p role="status">{pick}</p>
+        <button className="primary" onClick={draw}>
+          转一次扭蛋
+        </button>
+      </div>
+    </section>
+  );
 }

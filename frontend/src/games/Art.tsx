@@ -1,0 +1,476 @@
+import {
+  HandFist,
+  HandPalm,
+  HandPeace,
+  Heart,
+  Moon,
+  Sparkle,
+  Star,
+} from "@phosphor-icons/react";
+
+// The three game covers share the same little cast and paper-cut scenery.
+function Palette({ id }: { id: string }) {
+  return (
+    <defs>
+      {[
+        ["cream", "#fffdf6", "#fff5e7", "#f2c9b8"],
+        ["caramel", "#ffdcac", "#eeb47c", "#c37850"],
+        ["berry", "#ff9b9c", "#ee667b", "#b73157"],
+        ["gold", "#fff4a3", "#ffd573", "#ed9650"],
+      ].map(([name, light, mid, dark]) => (
+        <radialGradient id={id + name} key={name} cx=".4" cy=".25" r=".79">
+          <stop stopColor={light} />
+          <stop offset=".7" stopColor={mid} />
+          <stop offset="1" stopColor={dark} />
+        </radialGradient>
+      ))}
+      <linearGradient id={id + "paper"} x2=".25" y2="1">
+        <stop stopColor="#ffefe0" />
+        <stop offset="1" stopColor="#ffb8ab" />
+      </linearGradient>
+    </defs>
+  );
+}
+
+function Dots({ points }: { points: number[][] }) {
+  return (
+    <g fill="#fff9db">
+      {points.map(([x, y, r], i) =>
+        i % 2 ? (
+          <circle key={i} cx={x} cy={y} r={r} />
+        ) : (
+          <Sparkle
+            key={i}
+            x={x - r}
+            y={y - r}
+            size={r * 2}
+            weight="fill"
+            color={i % 4 ? "#fffbe5" : "#ffce70"}
+          />
+        ),
+      )}
+    </g>
+  );
+}
+
+function Head({ id, bunny = false }: { id: string; bunny?: boolean }) {
+  const fur = "url(#" + id + (bunny ? "cream" : "caramel") + ")";
+  return (
+    <g
+      stroke={bunny ? "#d8a395" : "#b97351"}
+      strokeWidth="2.2"
+      strokeLinejoin="round"
+    >
+      {[-1, 1].map((side) => (
+        <g key={side} transform={`scale(${side} 1)`}>
+          {bunny ? (
+            <g transform="rotate(13 34 -52)">
+              <ellipse cx="34" cy="-82" rx="20" ry="52" fill={fur} />
+              <ellipse
+                cx="34"
+                cy="-84"
+                rx="10"
+                ry="36"
+                stroke="none"
+                fill="#ffb2b3"
+              />
+            </g>
+          ) : (
+            <>
+              <circle cx="57" cy="-46" r="28" fill={fur} />
+              <circle cx="56" cy="-44" r="16" fill="#c98161" stroke="none" />
+            </>
+          )}
+        </g>
+      ))}
+      <path
+        d="M-78 6C-78-40-44-66 0-66S78-40 78 6C78 44 44 60 0 60S-78 44-78 6Z"
+        fill={fur}
+      />
+      <g stroke="none">
+        {!bunny && <ellipse cy="19" rx="28" ry="20" fill="#ffe5bc" />}
+        {[-1, 1].map((side) => (
+          <g key={side} transform={`scale(${side} 1)`}>
+            <ellipse
+              cx="50"
+              cy="20"
+              rx="13"
+              ry="8"
+              fill={bunny ? "#ffacb1" : "#f4927c"}
+            />
+            <ellipse cx="32" cy="3" rx="5.8" ry="7.8" fill="#522f34" />
+            <circle cx="30.5" cy=".5" r="1.9" fill="white" />
+            <path
+              d="M46 18l-2 4m9-4l-2 4"
+              stroke="#fff6e8"
+              strokeLinecap="round"
+              opacity=".7"
+            />
+          </g>
+        ))}
+        <ellipse
+          cy="11"
+          rx={bunny ? 4 : 8}
+          ry={bunny ? 3 : 5.5}
+          fill={bunny ? "#c95f65" : "#653b34"}
+        />
+        <path
+          d="M0 14v4m-10 0q5 9 10 0 5 9 10 0"
+          stroke="#673b36"
+          strokeWidth="3"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </g>
+      {bunny && (
+        <g
+          transform="translate(-47 -54) rotate(-23)"
+          fill={`url(#${id}berry)`}
+          stroke="#cc596e"
+        >
+          <path d="M0 1Q-27-26-27-4T0 2Q27 22 27-1T0 1" />
+          <circle r="8" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+function Letter({ id }: { id: string }) {
+  return (
+    <g stroke="#d99080" strokeWidth="2" strokeLinejoin="round">
+      <rect
+        x="-91"
+        y="-54"
+        width="182"
+        height="108"
+        rx="11"
+        fill={`url(#${id}paper)`}
+      />
+      <path d="M-88 50L-5-9Q0-13 5-9L88 50" fill="#ffdcc8" />
+      <path
+        d="M-89-49Q-86-54-80-54H80Q86-54 89-49L7 14Q0 20-7 14Z"
+        fill="#fff2da"
+      />
+      <path d="M-79-44L0 15 79-44" strokeDasharray="5 5" fill="none" />
+      <circle cy="6" r="24" fill={`url(#${id}berry)`} stroke="#c84058" />
+      <circle cy="6" r="19" fill="none" stroke="#fff1d3" opacity=".45" />
+      <Heart
+        x="-14"
+        y="-7"
+        weight="fill"
+        size="28"
+        color="#fff5dc"
+        stroke="none"
+      />
+    </g>
+  );
+}
+
+function Clouds() {
+  return (
+    <path d="M-22 230Q-2 182 56 192Q65 125 132 143C151 78 220 115 228 155C246 116 330 118 343 159Q380 144 395 166C420 89 510 112 520 157Q540 123 582 147C594 77 695 67 707 144Q739 108 779 160V335H-22Z" />
+  );
+}
+
+export function MailScene() {
+  return (
+    <svg className="arc-art" aria-hidden="true" viewBox="0 0 710 310">
+      <Palette id="mail" />
+      <g fill="#fff9e9" opacity=".62">
+        <Clouds />
+      </g>
+      <circle
+        cx="383"
+        cy="170"
+        r="154"
+        fill="none"
+        stroke="#fffdeb"
+        strokeWidth="2"
+        strokeDasharray="3 7"
+      />
+      <path d="M-50 282Q155 176 303 245T757 207V318H-50Z" fill="#ffc2b8" />
+      <path
+        d="M-12 311Q129 225 283 273T554 244T766 214V320H-12Z"
+        fill="#f4a3a2"
+      />
+      <path
+        d="M30 94C71 56 140 82 121 118S62 82 174 50M546 128Q655 132 627 66T721 34"
+        fill="none"
+        stroke="#ce637a"
+        strokeWidth="2"
+        strokeDasharray="5 7"
+        opacity=".61"
+        strokeLinecap="round"
+      />
+      <g transform="translate(157 41) rotate(-18) scale(.37)">
+        <Letter id="mail" />
+      </g>
+      <g transform="translate(634 70) rotate(20) scale(.33)">
+        <Letter id="mail" />
+      </g>
+      <Dots
+        points={[
+          [135, 166, 13],
+          [166, 120, 4],
+          [240, 82, 9],
+          [59, 156, 4],
+          [553, 45, 13],
+          [332, 36, 4],
+          [474, 35, 9],
+          [516, 65, 3],
+          [608, 157, 16],
+          [352, 83, 3],
+          [690, 98, 11],
+          [583, 180, 4],
+        ]}
+      />
+      <ellipse cx="382" cy="292" rx="216" ry="19" fill="#c46373" opacity=".3" />
+      <g transform="translate(276 169) rotate(-9)">
+        <ellipse
+          cy="89"
+          rx="62"
+          ry="54"
+          fill="url(#mailcream)"
+          stroke="#d8a395"
+          strokeWidth="2"
+        />
+        <Head id="mail" bunny />
+      </g>
+      <g transform="translate(482 165) rotate(9) scale(1.06)">
+        <ellipse
+          cy="83"
+          rx="69"
+          ry="58"
+          fill="url(#mailcaramel)"
+          stroke="#b97351"
+          strokeWidth="2"
+        />
+        <path
+          d="M10 61l43 50 21-18-38-45"
+          fill="#8ba5b6"
+          stroke="#53798e"
+          strokeWidth="2"
+        />
+        <rect
+          y="32"
+          x="-61"
+          width="122"
+          height="40"
+          rx="20"
+          fill="#8fb5c4"
+          stroke="#53798e"
+          strokeWidth="2"
+        />
+        <Head id="mail" />
+      </g>
+      <g transform="translate(380 251) rotate(-3) scale(.99)">
+        <Letter id="mail" />
+      </g>
+      <ellipse
+        cx="291"
+        cy="252"
+        rx="23"
+        ry="26"
+        fill="url(#mailcream)"
+        stroke="#d8a395"
+        strokeWidth="2"
+      />
+      <ellipse
+        cx="470"
+        cy="248"
+        rx="23"
+        ry="26"
+        fill="url(#mailcaramel)"
+        stroke="#b97351"
+        strokeWidth="2"
+      />
+      <g transform="translate(364 55) rotate(11)">
+        <Heart size="52" color="url(#mailberry)" weight="fill" />
+      </g>
+      {[
+        [173, 300, 1],
+        [607, 318, 1.3],
+        [83, 330, 0.65],
+        [678, 322, 0.8],
+      ].map(([x, y, s]) => (
+        <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
+          <path
+            d="M0 0Q-9-61-44-53T0 0Q-25-87 6-86T0 0Q32-74 53-50T0 0"
+            fill="#87ac92"
+          />
+          {[0, 72, 144, 216, 288].map((a) => (
+            <ellipse
+              key={a}
+              cy="-45"
+              rx="10"
+              ry="13"
+              transform={`rotate(${a} 0 -33)`}
+              fill="#fff7dd"
+            />
+          ))}
+          <circle cy="-33" r="8" fill="#ffc759" />
+        </g>
+      ))}
+      <path
+        d="M0 306Q80 258 155 295Q176 272 233 310H485Q561 268 599 292Q657 249 711 289V312H0Z"
+        fill="#ffe1c4"
+      />
+    </svg>
+  );
+}
+
+function Backdrop({ sun }: { sun?: boolean }) {
+  return (
+    <>
+      <g
+        fill={sun ? "#fff6d4" : "#e3def9"}
+        transform="translate(-50 21) scale(.7 .61)"
+      >
+        <Clouds />
+      </g>
+      <g
+        fill={sun ? "#ffdfa9" : "#cdc3eb"}
+        transform="translate(-35 68) scale(.7 .55)"
+      >
+        <Clouds />
+      </g>
+      <Dots
+        points={[
+          [66, 53, 12],
+          [22, 92, 3],
+          [175, 22, 7],
+          [240, 38, 3],
+          [332, 53, 11],
+          [370, 104, 4],
+          [56, 123, 12],
+          [128, 22, 4],
+          [343, 128, 11],
+          [304, 24, 3],
+        ]}
+      />
+    </>
+  );
+}
+
+export function StarsScene() {
+  return (
+    <svg className="arc-art" aria-hidden="true" viewBox="0 0 400 188">
+      <Backdrop />
+      <ellipse cx="200" cy="167" rx="122" ry="9" fill="#7868ac" opacity=".2" />
+      {[Moon, Star, Star].map((Icon, i) => (
+        <g
+          key={i}
+          transform={
+            [
+              "translate(133 101) rotate(-19)",
+              "translate(267 101) rotate(19)",
+              "translate(200 92) rotate(-3)",
+            ][i]
+          }
+        >
+          <rect
+            x="-45"
+            y="-56"
+            width="90"
+            height="120"
+            rx="14"
+            fill="#8275af"
+            stroke="#7967a5"
+            strokeWidth="2"
+          />
+          <rect
+            x="-45"
+            y="-60"
+            width="90"
+            height="118"
+            rx="14"
+            fill={i ? "#fff4dc" : "#b1a4df"}
+            stroke={i ? "#c98683" : "#7667a2"}
+            strokeWidth="2"
+          />
+          <rect
+            x="-38"
+            y="-53"
+            width="76"
+            height="104"
+            rx="10"
+            stroke={i ? "#e89988" : "#f7f3ff"}
+            strokeWidth="1.6"
+            strokeDasharray="4 3"
+            fill="none"
+          />
+          <Icon
+            weight="fill"
+            size="64"
+            x="-32"
+            y="-31"
+            color={i ? "#ffca5c" : "#fff5db"}
+            stroke={i ? "#ed975a" : "#fff"}
+            strokeWidth="8"
+          />
+          {i > 0 && (
+            <g fill="#8c514a">
+              <circle cx="-8" cy="3" r="2" />
+              <circle cx="8" cy="3" r="2" />
+              <path
+                d="M-3 6Q0 11 3 6"
+                stroke="#8c514a"
+                fill="none"
+                strokeWidth="2"
+              />
+            </g>
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+export function BearScene() {
+  return (
+    <svg className="arc-art" aria-hidden="true" viewBox="0 0 400 188">
+      <Palette id="duel" />
+      <Backdrop sun />
+      <g transform="translate(200 86) scale(.99)">
+        <Head id="duel" />
+      </g>
+      {[HandFist, HandPalm, HandPeace].map((Icon, i) => (
+        <g
+          key={i}
+          transform={`translate(${125 + i * 75} ${i === 1 ? 164 : 173}) rotate(${(i - 1) * 15})`}
+        >
+          <rect
+            x="-38"
+            y="-46"
+            width="76"
+            height="95"
+            rx="12"
+            fill={["#ffacac", "#95c8c1", "#bcaede"][i]}
+            stroke="#fff9e7"
+            strokeWidth="5"
+          />
+          <Icon x="-22" y="-33" weight="fill" size="44" color="#fff9e7" />
+        </g>
+      ))}
+      <ellipse
+        cx="94"
+        cy="171"
+        rx="20"
+        ry="23"
+        fill="url(#duelcaramel)"
+        stroke="#b97351"
+        strokeWidth="2"
+      />
+      <ellipse
+        cx="306"
+        cy="171"
+        rx="20"
+        ry="23"
+        fill="url(#duelcaramel)"
+        stroke="#b97351"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}

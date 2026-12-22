@@ -48,6 +48,7 @@ export async function request<T>(
   if (
     options.method &&
     options.method !== "GET" &&
+    !/^\/games\/(memory|duel)\/moves$/.test(path) &&
     !path.startsWith("/activities") &&
     !path.startsWith("/auth")
   )

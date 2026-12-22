@@ -42,7 +42,7 @@ class ActivityService {
   case "wishes" -> "/wishes?activity="+encoded(id);
   case "anniversaries" -> "/anniversaries?activity="+encoded(id);
   case "places" -> "/places?activity="+encoded(id);
-  case "garden" -> "/play";
+  case "garden" -> "/play/garden";
   case "music" -> "/admin?activity="+encoded(id);
   default -> "/";
  };}
@@ -85,7 +85,7 @@ class ActivityService {
   try{
    JsonNode old=oldValue==null||oldValue.isBlank()?mapper.createArrayNode():mapper.readTree(oldValue), next=mapper.readTree(newValue);
    if(key.equals("garden")){
-    if(next.path("level").asInt(1)>old.path("level").asInt(1))record(key,key,"milestone",next.path("name").asText("小芽"),"成长到了第 "+next.path("level").asInt()+" 级","/play");return;
+    if(next.path("level").asInt(1)>old.path("level").asInt(1))record(key,key,"milestone",next.path("name").asText("小芽"),"成长到了第 "+next.path("level").asInt()+" 级","/play/garden");return;
    }
    if(!Set.of("albums","messages","wishes").contains(key)||!next.isArray())return;
    Map<String,JsonNode> previous=index(old), current=index(next);

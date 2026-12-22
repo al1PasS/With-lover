@@ -2258,12 +2258,11 @@ footer {
 .wish-list .done .wish-check { background: var(--accent); }
 .wish-delete { width: 36px; height: 36px; color: var(--muted); }
 
-.play-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px; padding-bottom: 36px; }
-.garden-card, .gacha-card, .mini-game { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.garden-card, .gacha-card { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
 .garden-card { display: grid; grid-template-columns: .9fr 1.1fr; min-height: 350px; }
 .garden-card > div:last-child, .gacha-card > div:last-child { padding: 29px; display: flex; flex-direction: column; align-items: start; justify-content: center; }
-.garden-card h2, .gacha-card h2, .mini-game h2 { font-size: 20px; margin: 8px 0 11px; }
-.garden-card p, .gacha-card p, .mini-game p { color: var(--muted); font-size: 12px; line-height: 1.8; margin-bottom: 22px; }
+.garden-card h2, .gacha-card h2 { font-size: 20px; margin: 8px 0 11px; }
+.garden-card p, .gacha-card p { color: var(--muted); font-size: 12px; line-height: 1.8; margin-bottom: 22px; }
 .garden-card > div:last-child > span { font-size: 10px; color: var(--accent); letter-spacing: 1px; }
 .garden-scene { position: relative; overflow: hidden; min-height: 300px; background: radial-gradient(circle at 72% 18%, #fff8d8 0 8%, transparent 9%), linear-gradient(#edf1ea 0 70%, #d3c3ab 70%); }
 .garden-scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 27%; height: 8px; background: #b69d7a66; box-shadow: 0 12px 25px #68553b1c; }
@@ -2303,22 +2302,6 @@ footer {
 .gacha-window { width: 128px; height: 95px; border: 8px solid var(--accent); border-radius: 50% 50% 28% 28%; display: flex; align-items: center; justify-content: center; gap: 5px; background: var(--surface); }
 .gacha-window span { width: 29px; height: 29px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--accent); font-size: 12px; }
 .gacha-machine > button { margin-top: -2px; width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: #fffafa; border: 7px solid var(--surface); }
-.mini-game { grid-column: 1 / -1; padding: 25px 29px; display: grid; grid-template-columns: .8fr 1.25fr .7fr; align-items: center; gap: 30px; }
-.game-intro > svg { color: var(--accent); }
-.game-intro > p { margin-bottom: 12px; }
-.score-board { display: flex; gap: 13px; font-size: 10px; color: var(--muted); }
-.score-board b { color: var(--accent); font-size: 13px; margin-left: 3px; }
-.round-stage { display: grid; justify-items: center; gap: 12px; }
-.hands { display: flex; align-items: center; gap: 13px; }
-.hands strong { min-width: 96px; min-height: 74px; padding: 10px; display: grid; place-items: center; border-radius: 13px; background: var(--soft); font-size: 14px; }
-.hands strong small { font-size: 9px; color: var(--muted); font-weight: 400; }
-.hands span { color: var(--muted); font-size: 11px; }
-.round-result { min-height: 28px; display: flex; align-items: center; gap: 7px; color: var(--accent); font-size: 12px; font-weight: 600; }
-.round-result svg { width: 20px; height: 20px; }
-.hand-actions { justify-self: end; display: flex; flex-wrap: wrap; gap: 7px; max-width: 190px; }
-.hand-actions > span { width: 100%; font-size: 10px; color: var(--muted); }
-.hand-actions button { border: 1px solid var(--line); border-radius: 9px; min-height: 42px; padding: 0 14px; }
-.hand-actions button:hover { background: var(--soft); color: var(--accent); }
 
 [data-theme="dark"] .album-switch button.active { color: #332028; }
 .album-collection-wall {
@@ -2419,8 +2402,6 @@ footer {
   .world-menu { grid-template-columns: 1.2fr 1fr; }
   .world-menu > a:last-child { grid-column: 2; grid-row: auto; }
   .world-menu-main { grid-row: 1 / 4; }
-  .play-grid { grid-template-columns: 1fr; }
-  .mini-game { grid-column: auto; }
   .gacha-card { min-height: 290px; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
@@ -2460,11 +2441,6 @@ footer {
   .garden-actions { width: 100%; }
   .garden-actions button { flex: 1; padding: 0 8px; }
   .gacha-machine { min-height: 220px; }
-  .mini-game { grid-template-columns: 1fr; gap: 18px; }
-  .hand-actions { justify-self: start; flex-wrap: wrap; }
-  .round-stage { justify-items: start; }
-  .hands { width: 100%; }
-  .hands strong { flex: 1; min-width: 0; }
   .place-paper { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 0 8px; }
   .place-caption { position: static; gap: 7px; color: var(--muted); text-shadow: none; }
   .place-caption::before { display: none; }
