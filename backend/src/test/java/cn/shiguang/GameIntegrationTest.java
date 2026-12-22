@@ -92,7 +92,7 @@ class GameIntegrationTest {
                 .andExpect(status().isConflict());
         }
         mvc.perform(get(BASE).with(one)).andExpect(status().isOk())
-            .andExpect(jsonPath("$.standings[0].plays").value(1)).andExpect(jsonPath("$.standings[0].mine").value(true));
+            .andExpect(jsonPath("$.standings[?(@.game == 'duel' && @.mine == true)].plays").value(org.hamcrest.Matchers.contains(1)));
         assertTrue(db.queryForObject("SELECT score FROM game_runs WHERE id=?",Integer.class,id) <= 120);
         assertEquals(1, db.queryForObject("SELECT count(*) FROM activity_events WHERE module = 'games'", Integer.class));
     }

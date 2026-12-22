@@ -3,6 +3,12 @@ import { ApiError, request } from "../api/client";
 import { demoIdentity, demoMemberName } from "../members";
 import { couple } from "../profile";
 import {
+  awards,
+  normalizeGuess,
+  type PairGame,
+  type Challenge,
+  type Draft,
+  type Guess,
   duelPoints,
   games,
   letterPoints,
@@ -19,7 +25,17 @@ import {
 export const demo = import.meta.env.VITE_DEMO !== "false";
 const key = "shiguang:arcade";
 type Envelope = Letter & { player: string };
+const demoWords =
+  "牙刷 毛巾 肥皂 梳子 吹风机 牙膏 拖鞋 镜子 洗衣机 衣架 雨伞 钥匙 书包 帽子 围巾 手套 眼镜 手表 自行车 行李箱 勺子 筷子 叉子 平底锅 电饭煲 冰箱 菜刀 水壶 杯子 碗 台灯 闹钟 沙发 椅子 枕头 剪刀 铅笔 橡皮 尺子 书本 手机 耳机 键盘 鼠标 相机 电视机 遥控器 电风扇 插线板 手电筒 扫帚 拖把 垃圾桶 纸巾盒 水桶 花瓶 篮球 羽毛球拍 钱包 口罩".split(
+    " ",
+  );
+type DemoChallenge = Omit<Challenge, "mine" | "answer"> & {
+  player: string;
+  answer: string;
+  media?: string;
+};
 type DemoData = {
+  challenges?: DemoChallenge[];
   scores: {
     game: Game;
     player: string;
@@ -45,6 +61,7 @@ function add(data: DemoData, player: string, game: Game, score: number) {
 function demoHall(data: DemoData, me: string): Hall {
   const { pending, reveal, scores } = data;
   const other = [
+    ...(data.challenges || []).map((c) => c.player),
     pending?.player,
     ...(reveal || []).map((r) => r.player),
     ...scores.map((s) => s.player),
@@ -54,6 +71,15 @@ function demoHall(data: DemoData, me: string): Hall {
   const mine = reveal?.find((r) => r.player === me);
   const theirs = reveal?.find((r) => r.player !== me);
   return {
+    drawWords: demoWords,
+    challenges: (data.challenges || [])
+      .filter((c) => c.player === me || c.player === other)
+      .map(({ player, media, answer, hint, ...c }) => ({
+        ...c,
+        mine: player === me,
+        answer: player === me || c.score !== null ? answer : null,
+        hint: player === me || c.guesses.length ? hint : "",
+      })),
     mailbox: {
       round: (reveal?.[0].round ?? 0) + 1,
       status: !pending ? "open" : pending.player === me ? "sent" : "received",
@@ -126,7 +152,7 @@ export async function sendLetter(user: string, letter: Letter) {
   return demoHall(data, me);
 }
 
-export function newRun(game: Solo) {
+export function runId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64;
   bytes[8] = (bytes[8] & 63) | 128;
@@ -135,6 +161,11 @@ export function newRun(game: Solo) {
     (n, i) =>
       ([4, 6, 8, 10].includes(i) ? "-" : "") + n.toString(16).padStart(2, "0"),
   ).join("");
+  return id;
+}
+
+export function newRun(game: Solo) {
+  const id = runId();
   const deck = demo
     ? [...(game === "memory" ? "0123456701234567" : "001122")].map(Number)
     : [];
@@ -190,4 +221,120 @@ export async function play(
     );
   }
   return next;
+}
+
+type Command =
+  | { action: "send"; draft: Draft }
+  | { action: "guess"; guess: Guess }
+  | { action: "withdraw"; id: string };
+
+export async function getMedia(
+  game: PairGame,
+  id: string,
+  signal: AbortSignal,
+) {
+  if (!demo)
+    return (
+      await request<{ media: string }>(`/games/${game}/challenges/${id}`, {
+        signal,
+      })
+    ).media;
+  const media = read().challenges?.find(
+    (c) => c.id === id && c.game === game,
+  )?.media;
+  if (!media) throw new Error("这一题已结束或被撤回");
+  return media;
+}
+
+export async function challengeAction(
+  user: string,
+  game: PairGame,
+  command: Command,
+): Promise<Hall> {
+  if (!demo) {
+    const base = "/games/" + game;
+    if (command.action === "withdraw")
+      return request(base + "/challenges/" + command.id, { method: "DELETE" });
+    const send = command.action === "send";
+    return request(base + (send ? "/challenges" : "/guesses"), {
+      method: "POST",
+      body: JSON.stringify(send ? command.draft : command.guess),
+    });
+  }
+  const data = read();
+  const me = demoIdentity(user);
+  const rows = (data.challenges ??= []);
+  const mine = rows.find((c) => c.game === game && c.player === me);
+  const conflict = new ApiError("题目已更新，请查看最新进度", 409);
+  let summary = "";
+  if (command.action === "send") {
+    const { id, answer, hint, media, previousId } = command.draft;
+    if (mine?.id === id) return demoHall(data, me);
+    if (mine && (mine.score === null || previousId !== mine.id)) throw conflict;
+    const options: string[] = [];
+    if (game === "draw") {
+      options.push(answer);
+      while (options.length < 4) {
+        const word = demoWords[Math.floor(Math.random() * demoWords.length)];
+        if (!options.includes(word))
+          options.splice(
+            Math.floor(Math.random() * (options.length + 1)),
+            0,
+            word,
+          );
+      }
+    }
+    data.challenges = rows.filter((c) => c !== mine);
+    data.challenges.push({
+      id,
+      game,
+      player: me,
+      answer,
+      hint,
+      media,
+      options,
+      guesses: [],
+      score: null,
+    });
+    summary =
+      game === "draw"
+        ? "画了一件日常物品，等你来猜"
+        : "哼了一小段旋律，等你来猜歌名";
+  } else if (command.action === "withdraw") {
+    if (!mine || mine.id !== command.id || mine.score !== null) throw conflict;
+    data.challenges = rows.filter((c) => c !== mine);
+    summary = "撤回了一道题";
+  } else {
+    const { id, turn, text } = command.guess;
+    const c = rows.find(
+      (c) => c.id === id && c.game === game && c.player !== me,
+    );
+    if (!c || c.guesses.length !== turn || c.score !== null) throw conflict;
+    const key = normalizeGuess(text);
+    if (!key || c.guesses.some((prev) => normalizeGuess(prev) === key))
+      throw new Error("换个答案再试一次");
+    c.guesses.push(text);
+    const hit = key === normalizeGuess(c.answer);
+    if (hit || c.guesses.length === awards[game].length) {
+      c.score = hit ? awards[game][turn] : 0;
+      add(data, me, game, c.score);
+      delete c.media;
+      summary = hit ? `猜对了，得到 ${c.score} 分` : "这次没猜中，来看看答案吧";
+    }
+  }
+  localStorage.setItem(key, JSON.stringify(data));
+  if (summary)
+    demoActivity(
+      "games",
+      game,
+      command.action === "guess"
+        ? "completed"
+        : command.action === "send"
+          ? "sent"
+          : "withdrawn",
+      titles[game],
+      summary,
+      "/play/" + game,
+    );
+  return demoHall(data, me);
 }

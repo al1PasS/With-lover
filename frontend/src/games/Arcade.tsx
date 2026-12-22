@@ -15,10 +15,18 @@ import {
 } from "@phosphor-icons/react";
 import { GachaGame, GardenGame } from "../LittleWorld";
 import { demo, getHall } from "./gamesApi";
-import { games, titles, type Game, type Hall, type Solo } from "./rules";
+import {
+  games,
+  titles,
+  type Game,
+  type Hall,
+  type Solo,
+  type PairGame as Kind,
+} from "./rules";
 import Letters from "./Letters";
 import SoloGame from "./SoloGame";
-import { MailScene, BearScene, StarsScene } from "./Art";
+import { MailScene, BearScene, StarsScene, PaintScene, SongScene } from "./Art";
+import PairGame from "./PairGame";
 import "./arcade.css";
 
 function useHall(user: string, game?: Game) {
@@ -48,7 +56,7 @@ function useHall(user: string, game?: Game) {
     void reload();
     const timer = window.setInterval(
       refresh,
-      game === "letters" ? 6000 : 30000,
+      game === "letters" || game === "draw" || game === "hum" ? 6000 : 30000,
     );
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
@@ -88,7 +96,7 @@ function Board({
               aria-pressed={game === g}
               onClick={() => onChange(g)}
             >
-              {["来信", "翻牌", "猜拳"][i]}
+              {["来信", "猜画", "猜歌", "翻牌", "猜拳"][i]}
             </button>
           ))}
         </div>
@@ -162,6 +170,40 @@ function Challenge({ game, hall }: { game: Solo; hall: Hall }) {
   );
 }
 
+function PairCard({ game, hall }: { game: Kind; hall: Hall }) {
+  const drawing = game === "draw";
+  const Scene = drawing ? PaintScene : SongScene;
+  const rows = hall.challenges.filter((c) => c.game === game);
+  const incoming = rows.some((c) => !c.mine && c.score === null);
+  const sent = rows.some((c) => c.mine && c.score === null);
+  return (
+    <Link className={"arc-challenge arc-" + game} to={"/play/" + game}>
+      <div>
+        <Scene />
+      </div>
+      <section>
+        <h2>{titles[game]}</h2>
+        <p>
+          {incoming
+            ? drawing
+              ? "收到一幅画，猜猜画了什么。"
+              : "收到一段旋律，听听是哪首歌。"
+            : drawing
+              ? "画一件日常物品，看对方能不能认出来。"
+              : "哼一小段旋律，让对方猜歌名。"}
+        </p>
+        <div>
+          <small>{drawing ? "日常物品 · 四选一" : "录音接力 · 10 秒"}</small>
+          <span>
+            <Play weight="fill" />
+            {incoming ? "去猜题" : sent ? "查看进度" : "开玩"}
+          </span>
+        </div>
+      </section>
+    </Link>
+  );
+}
+
 function Lobby({ hall }: { hall: Hall }) {
   const [tab, setTab] = useState<Game>("letters");
   const { status, result } = hall.mailbox;
@@ -210,30 +252,34 @@ function Lobby({ hall }: { hall: Hall }) {
         </div>
       </Link>
       <div className="arc-shelf">
+        <PairCard game="draw" hall={hall} />
+        <PairCard game="hum" hall={hall} />
         <Challenge game="memory" hall={hall} />
         <Challenge game="duel" hall={hall} />
         <div id="scoreboard">
           <Board hall={hall} game={tab} onChange={setTab} />
         </div>
-      </div>
-      <h2 className="arc-break">日常小乐趣</h2>
-      <div className="arc-daily">
-        <Link to="/play/garden">
-          <Leaf weight="duotone" />
-          <div>
-            <h3>我们的小芽</h3>
-            <p>浇浇水，晒晒太阳</p>
+        <div className="arc-extras">
+          <h2 className="arc-break">日常小乐趣</h2>
+          <div className="arc-daily">
+            <Link to="/play/garden">
+              <Leaf weight="duotone" />
+              <div>
+                <h3>我们的小芽</h3>
+                <p>浇浇水，晒晒太阳</p>
+              </div>
+              <CaretRight />
+            </Link>
+            <Link to="/play/gacha">
+              <BowlFood weight="duotone" />
+              <div>
+                <h3>今晚吃什么</h3>
+                <p>转一次晚饭扭蛋</p>
+              </div>
+              <CaretRight />
+            </Link>
           </div>
-          <CaretRight />
-        </Link>
-        <Link to="/play/gacha">
-          <BowlFood weight="duotone" />
-          <div>
-            <h3>今晚吃什么</h3>
-            <p>转一次晚饭扭蛋</p>
-          </div>
-          <CaretRight />
-        </Link>
+        </div>
       </div>
     </>
   );
@@ -266,6 +312,15 @@ function Games({ user, game }: { user: string; game?: Game }) {
                 receive={receive}
                 reload={reload}
               />
+            ) : game === "draw" || game === "hum" ? (
+              <PairGame
+                key={game}
+                user={user}
+                game={game}
+                hall={hall}
+                receive={receive}
+                reload={reload}
+              />
             ) : (
               <SoloGame user={user} game={game} reload={reload} key={game} />
             )}
@@ -277,6 +332,8 @@ function Games({ user, game }: { user: string; game?: Game }) {
         <p className="arc-demo">
           演示成绩只保存在当前浏览器。
           {game === "letters" && "退出后用另一个示例昵称登录即可回信。"}
+          {(game === "draw" || game === "hum") &&
+            "题目也会存在本机，请用示例内容。退出后换一个示例账号登录即可猜题。"}
         </p>
       )}
     </>

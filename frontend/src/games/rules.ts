@@ -5,15 +5,28 @@ export type Turn = components["schemas"]["GameTurn"];
 export type Move = components["schemas"]["GameMove"];
 export type Letter = components["schemas"]["GameLetter"];
 export type Game = Hall["standings"][number]["game"];
-export type Solo = Exclude<Game, "letters">;
+export type Challenge = components["schemas"]["ChallengeView"];
+export type Draft = components["schemas"]["ChallengeDraft"];
+export type Guess = components["schemas"]["ChallengeGuess"];
+export type PairGame = Challenge["game"];
+export type Solo = "memory" | "duel";
+export function normalizeGuess(text: string) {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\p{Z}\p{P}\s]+/gu, "");
+}
+export const awards = { draw: [100, 50], hum: [100, 70, 40] };
 export const titles = {
   letters: "默契来信",
+  draw: "你画我猜",
+  hum: "十秒哼歌",
   memory: "星光翻翻乐",
   duel: "小熊猜拳",
   garden: "我们的小芽",
   gacha: "今晚吃什么",
 };
-export const games: Game[] = ["letters", "memory", "duel"];
+export const games: Game[] = ["letters", "draw", "hum", "memory", "duel"];
 
 export function matchedCards({ moves, faces }: Turn) {
   const matched = new Set<number>();

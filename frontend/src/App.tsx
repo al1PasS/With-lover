@@ -1300,6 +1300,7 @@ export default function App() {
         </div>
       </header>
       <audio
+        id="site-music"
         ref={music.audioRef}
         data-testid="background-audio"
         aria-hidden="true"
@@ -1437,7 +1438,7 @@ export default function App() {
                       <GameController weight="duotone" />
                       <span>
                         <strong>一起玩</strong>
-                        <small>默契来信、翻牌与猜拳</small>
+                        <small>你画我猜、十秒哼歌和默契来信</small>
                       </span>
                     </Link>
                     <Link to="/wishes">

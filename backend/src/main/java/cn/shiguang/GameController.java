@@ -16,7 +16,10 @@ class GameController {
     private final GameService games;
     private final AccountRepository accounts;
 
-    GameController(GameService games, AccountRepository accounts) {
+    private final ChallengeService challenges;
+
+    GameController(GameService games, AccountRepository accounts, ChallengeService challenges) {
+        this.challenges = challenges;
         this.games = games;
         this.accounts = accounts;
     }
@@ -46,5 +49,37 @@ class GameController {
     @PostMapping("/{game}/moves")
     ResponseEntity<GameService.Turn> play(Authentication auth, @PathVariable String game, @Valid @RequestBody Move move) {
         return privateResponse(games.play(player(auth), game, move));
+    }
+
+    record Challenge(@NotNull UUID id, UUID previousId, @NotBlank @Size(max=80) String answer,
+                     @NotNull @Size(max=60) String hint, @NotBlank @Size(max=699052) String media) {}
+    record Guess(@NotNull UUID id, @NotNull @Min(0) @Max(2) Integer turn, @NotBlank @Size(max=80) String text) {}
+    record Media(String media) {}
+
+    @PostMapping("/{game}/challenges")
+    ResponseEntity<GameService.Hall> challenge(Authentication auth, @PathVariable String game, @Valid @RequestBody Challenge body) {
+        short me = player(auth);
+        challenges.create(me, game, body);
+        return privateResponse(games.hall(me));
+    }
+
+    @PostMapping("/{game}/guesses")
+    ResponseEntity<GameService.Hall> guess(Authentication auth, @PathVariable String game, @Valid @RequestBody Guess body) {
+        short me = player(auth);
+        challenges.guess(me, game, body);
+        return privateResponse(games.hall(me));
+    }
+
+    @GetMapping("/{game}/challenges/{id}")
+    ResponseEntity<Media> media(Authentication auth, @PathVariable String game, @PathVariable String id) {
+        player(auth);
+        return privateResponse(new Media(challenges.media(game, id)));
+    }
+
+    @DeleteMapping("/{game}/challenges/{id}")
+    ResponseEntity<GameService.Hall> withdraw(Authentication auth, @PathVariable String game, @PathVariable String id) {
+        short me = player(auth);
+        challenges.withdraw(me, game, id);
+        return privateResponse(games.hall(me));
     }
 }

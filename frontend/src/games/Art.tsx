@@ -1,14 +1,17 @@
+import { useId } from "react";
 import {
   HandFist,
   HandPalm,
   HandPeace,
   Heart,
   Moon,
+  MusicNote,
+  MusicNotes,
   Sparkle,
   Star,
 } from "@phosphor-icons/react";
 
-// The three game covers share the same little cast and paper-cut scenery.
+// The game covers share the same little cast and paper-cut scenery.
 function Palette({ id }: { id: string }) {
   return (
     <defs>
@@ -471,6 +474,213 @@ export function BearScene() {
         stroke="#b97351"
         strokeWidth="2"
       />
+    </svg>
+  );
+}
+
+export function PaintScene() {
+  return (
+    <svg className="arc-art" aria-hidden="true" viewBox="0 0 400 188">
+      <g fill="#eff9e9" transform="translate(-60 25) scale(.71 .65)">
+        <Clouds />
+      </g>
+      <path d="M0 161Q65 119 132 159T269 145 400 154V190H0Z" fill="#b0dbc5" />
+      <Dots
+        points={[
+          [64, 72, 12],
+          [113, 22, 4],
+          [297, 32, 9],
+          [350, 73, 4],
+          [350, 130, 13],
+          [80, 125, 4],
+          [142, 137, 10],
+        ]}
+      />
+      <ellipse cx="197" cy="171" rx="115" ry="9" fill="#529579" opacity=".3" />
+      <g
+        transform="translate(189 102) rotate(-8)"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      >
+        <rect
+          x="-86"
+          y="-68"
+          width="173"
+          height="142"
+          rx="11"
+          fill="#439b88"
+          stroke="#468979"
+          strokeWidth="2"
+        />
+        <rect
+          x="-86"
+          y="-72"
+          width="173"
+          height="137"
+          rx="11"
+          fill="#fffaec"
+          stroke="#488c7f"
+          strokeWidth="2"
+        />
+        {[-60, -40, -20, 0, 20, 40, 60].map((x) => (
+          <g key={x}>
+            <circle cx={x} cy="-58" r="5" fill="#c4a785" />
+            <rect
+              x={x - 3}
+              y="-81"
+              width="6"
+              height="24"
+              rx="3"
+              fill="#ffdb81"
+              stroke="#ca8a46"
+              strokeWidth="1.5"
+            />
+          </g>
+        ))}
+        <g fill="none" stroke="#935a4e" strokeWidth="3.5">
+          <path d="M26-13C69-32 58 25 23 20M-6-26Q-14-31-7-41M9-24Q0-31 9-39" />
+          <path
+            d="M-41-18Q-4-12 30-18L25 24Q20 39-8 38T-39 23Z"
+            fill="#ffa5a2"
+          />
+          <path d="M-53 38Q-8 50 47 37" />
+        </g>
+        <Heart weight="fill" color="#fff6d6" x="-22" y="-7" size="30" />
+        <path
+          d="M-58-26l6-2m-12 21 7-3m105-26 7-8"
+          stroke="#fbaf62"
+          strokeWidth="4"
+        />
+      </g>
+      <g
+        transform="translate(277 102) rotate(32)"
+        stroke="#b17248"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      >
+        <rect x="-13" y="-82" width="26" height="130" rx="7" fill="#ff9e98" />
+        <rect x="-13" y="-62" width="26" height="112" fill="#ffc75a" />
+        <path d="M-6-55V46" stroke="#fff0a7" strokeWidth="5" />
+        <rect x="-14" y="-65" width="28" height="11" rx="3" fill="#dbe7ea" />
+        <path d="M-13 49L0 78 13 49Z" fill="#ffeac9" />
+        <path d="M-4 68L0 78 4 68Z" fill="#654944" stroke="#654944" />
+      </g>
+    </svg>
+  );
+}
+
+export function SongScene() {
+  const id = useId();
+  return (
+    <svg className="arc-art" aria-hidden="true" viewBox="0 0 400 188">
+      <g fill="#ffe1d9" transform="translate(-40 31) scale(.7 .65)">
+        <Clouds />
+      </g>
+      <path d="M0 149Q65 110 117 164T267 155 400 148V192H0Z" fill="#f4b7bb" />
+      <Dots
+        points={[
+          [88, 35, 10],
+          [129, 90, 5],
+          [300, 71, 10],
+          [359, 75, 3],
+          [43, 140, 12],
+          [270, 40, 3],
+          [332, 157, 10],
+        ]}
+      />
+      <MusicNotes
+        x="68"
+        y="63"
+        size="47"
+        color="#9c4980"
+        weight="fill"
+        transform="rotate(-18 90 84)"
+      />
+      <MusicNote
+        x="279"
+        y="99"
+        size="42"
+        color="#ac5577"
+        weight="fill"
+        transform="rotate(13 300 117)"
+      />
+      <MusicNote
+        x="299"
+        y="19"
+        size="34"
+        color="#fff7d4"
+        weight="fill"
+        transform="rotate(-10 316 35)"
+      />
+      <g transform="translate(200 120) rotate(-6) scale(.84)">
+        <Palette id={id} />
+        <ellipse cy="90" rx="68" ry="55" fill={`url(#${id}cream)`} />
+        <Head id={id} bunny />
+        <path
+          d="M-89 5C-90-85 90-85 89 5"
+          stroke="#865180"
+          strokeWidth="20"
+          fill="none"
+        />
+        <path
+          d="M-89 0C-90-91 90-91 89 0"
+          stroke="#c89edd"
+          strokeWidth="13"
+          fill="none"
+        />
+        {[-1, 1].map((dir) => (
+          <g key={dir} transform={`scale(${dir} 1) rotate(-9 84 7)`}>
+            <rect
+              x="68"
+              y="-20"
+              rx="15"
+              width="32"
+              height="63"
+              fill="#9265a0"
+              stroke="#70476e"
+              strokeWidth="2"
+            />
+            <rect
+              x="80"
+              y="-17"
+              rx="14"
+              width="29"
+              height="55"
+              fill="#d7b3eb"
+              stroke="#70476e"
+              strokeWidth="2"
+            />
+            <Heart x="84" y="1" size="22" weight="fill" color="#fff2c7" />
+          </g>
+        ))}
+        <ellipse
+          cx="-35"
+          cy="78"
+          rx="18"
+          ry="25"
+          fill="#fff3e4"
+          stroke="#d8a395"
+          strokeWidth="2"
+        />
+        <g transform="translate(-36 47) rotate(-16)">
+          <rect
+            x="-12"
+            y="0"
+            width="24"
+            height="60"
+            rx="10"
+            fill="#ffbc61"
+            stroke="#b96f4c"
+            strokeWidth="2"
+          />
+          <circle r="25" fill="#e96280" stroke="#ad4662" strokeWidth="3" />
+          <path
+            d="M-24 1H24M-22-9H22M-22 11H22M-10-22V22M0-23V23M10-22V22"
+            stroke="#ffabaf"
+            strokeWidth="3"
+          />
+        </g>
+      </g>
     </svg>
   );
 }

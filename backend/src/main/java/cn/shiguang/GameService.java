@@ -14,7 +14,10 @@ class GameService {
     private final JdbcTemplate db;
     private final ActivityService activities;
 
-    GameService(JdbcTemplate db, ActivityService activities) {
+    private final ChallengeService challenges;
+
+    GameService(JdbcTemplate db, ActivityService activities, ChallengeService challenges) {
+        this.challenges = challenges;
         this.db = db;
         this.activities = activities;
     }
@@ -22,14 +25,14 @@ class GameService {
     record Standing(String game, String name, boolean mine, Integer best, Integer last, int plays) {}
     record Reveal(int round, String mine, String theirs) {}
     record Mailbox(int round, String status, Reveal result) {}
-    record Hall(List<Standing> standings, Mailbox mailbox) {}
+    record Hall(List<Standing> standings, Mailbox mailbox, List<ChallengeService.View> challenges, List<String> drawWords) {}
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Hall hall(short me) {
         var standings = db.query("""
             SELECT g.game, a.nickname, a.id = ? mine, max(r.score) best, count(r.score) plays,
                    (array_agg(r.score ORDER BY r.updated_at DESC, r.id))[1] latest
-            FROM accounts a CROSS JOIN (VALUES ('letters'), ('memory'), ('duel')) AS g(game)
+            FROM accounts a CROSS JOIN (VALUES ('letters'), ('memory'), ('duel'), ('draw'), ('hum')) AS g(game)
             LEFT JOIN game_runs r ON r.player = a.id AND r.game = g.game AND r.score IS NOT NULL
             GROUP BY g.game, a.id ORDER BY g.game, best DESC NULLS LAST, a.id
             """, (rs, i) -> new Standing(rs.getString("game"), rs.getString("nickname"), rs.getBoolean("mine"),
@@ -42,7 +45,8 @@ class GameService {
             WHERE a.letter_round = ? AND a.player = ?
             """, (rs, i) -> new Reveal(round - 1, rs.getString(1), rs.getString(2)), round - 1, me);
         String status = pending.isEmpty() ? "open" : pending.contains(me) ? "sent" : "received";
-        return new Hall(standings, new Mailbox(round, status, result.isEmpty() ? null : result.getFirst()));
+        return new Hall(standings, new Mailbox(round, status, result.isEmpty() ? null : result.getFirst()),
+            challenges.list(me), ChallengeService.WORDS);
     }
 
     private int currentRound() {

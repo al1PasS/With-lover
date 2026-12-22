@@ -47,6 +47,260 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/{game}/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game: "draw" | "hum";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 给另一位成员留题。每款游戏每人最多一题待猜。 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    game: "draw" | "hum";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChallengeDraft"];
+                };
+            };
+            responses: {
+                /** @description 私有游戏厅 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameHall"];
+                    };
+                };
+                /** @description 题目或媒体格式不正确 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 需要登录 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 身份或 CSRF 校验失败 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 题目进度已改变 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{game}/challenges/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game: "draw" | "hum";
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description 仅成员可读取待猜画稿或录音。 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    game: "draw" | "hum";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 画稿或录音 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: byte */
+                            media: string;
+                        };
+                    };
+                };
+                /** @description 需要登录 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 已撤回、已结束或不存在 */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** @description 仅出题人可撤回自己的待猜题目。 */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    game: "draw" | "hum";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 私有游戏厅 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameHall"];
+                    };
+                };
+                /** @description 题目或媒体格式不正确 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 需要登录 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 身份或 CSRF 校验失败 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 题目进度已改变 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{game}/guesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game: "draw" | "hum";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 仅猜题人可提交。结算后清除媒体，按猜题人的账号计分。 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    game: "draw" | "hum";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChallengeGuess"];
+                };
+            };
+            responses: {
+                /** @description 私有游戏厅 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameHall"];
+                    };
+                };
+                /** @description 题目或媒体格式不正确 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 需要登录 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 身份或 CSRF 校验失败 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 题目进度已改变 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/letters": {
         parameters: {
             query?: never;
@@ -3876,10 +4130,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ChallengeDraft: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            previousId?: string;
+            answer: string;
+            hint: string;
+            /**
+             * Format: byte
+             * @description 720×480 PNG 或单声道 16 kHz 16 bit PCM WAV（0.5–10 秒）
+             */
+            media: string;
+        };
+        ChallengeGuess: {
+            /** Format: uuid */
+            id: string;
+            turn: number;
+            text: string;
+        };
+        ChallengeView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            game: "draw" | "hum";
+            mine: boolean;
+            answer: string | null;
+            hint: string;
+            options: string[];
+            guesses: string[];
+            score: number | null;
+        };
         GameHall: {
+            drawWords: string[];
+            challenges: components["schemas"]["ChallengeView"][];
             standings: {
                 /** @enum {string} */
-                game: "letters" | "memory" | "duel";
+                game: "letters" | "memory" | "duel" | "draw" | "hum";
                 name: string;
                 mine: boolean;
                 best: number | null;

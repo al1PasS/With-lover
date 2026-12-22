@@ -5,9 +5,11 @@ type Capture = {
   stream?: MediaStream;
   recorder?: MediaRecorder;
   reader?: FileReader;
+  timer?: number;
 };
 
-function release({ stream, recorder, reader }: Capture) {
+function release({ stream, recorder, reader, timer }: Capture) {
+  clearTimeout(timer);
   if (recorder) {
     recorder.ondataavailable = recorder.onstop = recorder.onerror = null;
     if (recorder.state !== "inactive") recorder.stop();
@@ -16,7 +18,10 @@ function release({ stream, recorder, reader }: Capture) {
   stream?.getTracks().forEach((track) => track.stop());
 }
 
-export function useVoiceRecording() {
+export function useVoiceRecording(options?: {
+  limitSeconds: number;
+  prepare: (blob: Blob) => Promise<Blob>;
+}) {
   const capture = useRef<Capture | null>(null);
   const [stage, setStage] = useState<Stage>("idle");
   const [audio, setAudio] = useState("");
@@ -76,7 +81,8 @@ export function useVoiceRecording() {
         if (data.size) chunks.push(data);
       };
       recorder.onerror = () => finish("录音中断了，请重新录一段。");
-      recorder.onstop = () => {
+      recorder.onstop = async () => {
+        clearTimeout(next.timer);
         next.stream?.getTracks().forEach((track) => track.stop());
         if (capture.current !== next) return;
         if (!chunks.length) {
@@ -103,9 +109,26 @@ export function useVoiceRecording() {
           finish("无法识别录音格式，请换用其他浏览器。");
           return;
         }
-        reader.readAsDataURL(new Blob(chunks, { type }));
+        try {
+          const blob = new Blob(chunks, { type });
+          const prepared = options ? await options.prepare(blob) : blob;
+          if (capture.current === next) reader.readAsDataURL(prepared);
+        } catch (error) {
+          finish(
+            error instanceof Error ? error.message : "无法处理录音，请重试。",
+          );
+        }
       };
       recorder.start();
+      if (options) {
+        setAudio("");
+        next.timer = window.setTimeout(() => {
+          if (capture.current === next && recorder.state === "recording") {
+            setStage("preparing");
+            recorder.stop();
+          }
+        }, options.limitSeconds * 1000);
+      }
       setStage("recording");
     } catch (cause) {
       finish(
@@ -121,6 +144,12 @@ export function useVoiceRecording() {
     audio,
     error,
     toggle,
+    cancel: () => {
+      const current = capture.current;
+      capture.current = null;
+      if (current) release(current);
+      setStage("idle");
+    },
     clear: () => {
       setAudio("");
       setError("");

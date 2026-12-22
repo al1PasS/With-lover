@@ -1,0 +1,389 @@
+.arc-challenge.arc-draw > div,
+.arc-draw .pair-song-art {
+  background: linear-gradient(155deg, #8ed4c0, #d4efd6);
+}
+.arc-challenge.arc-hum > div,
+.arc-hum .pair-song-art {
+  background: linear-gradient(145deg, #ffb0a9, #ffddd0);
+}
+[data-theme="dark"] .arc-challenge.arc-draw > div,
+[data-theme="dark"] .arc-draw .pair-song-art {
+  background: #568d83;
+}
+[data-theme="dark"] .arc-challenge.arc-hum > div,
+[data-theme="dark"] .arc-hum .pair-song-art {
+  background: #b66c7f;
+}
+.arc-shelf .arc-tabs button {
+  min-width: 0;
+  padding: 0;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.arc-extras {
+  grid-column: 1/-1;
+}
+.arc-extras .arc-break {
+  margin-top: 0;
+}
+@media (min-width: 1001px) {
+  .arc-shelf #scoreboard {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .arc-extras {
+    grid-column: 3;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+  }
+  .arc-extras .arc-daily {
+    flex: 1;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, 1fr);
+  }
+  .arc-extras .arc-break {
+    margin: 8px 0 16px;
+  }
+}
+.pair-room {
+  max-width: 616px;
+  margin: auto;
+  padding: 24px 26px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pair-room h2 {
+  font-size: 21px;
+}
+.pair-room p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.75;
+  margin: 8px 0;
+}
+.pair-room .arc-error {
+  color: var(--accent);
+}
+.pair-room > .arc-tabs {
+  margin: 0 auto 16px;
+  max-width: 360px;
+  border: var(--arc-border);
+}
+.pair-room > .arc-tabs button {
+  font-size: 14px;
+  min-height: 44px;
+  gap: 6px;
+}
+.pair-room > .arc-tabs i {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--accent);
+  font-weight: 600;
+}
+.pair-room button {
+  font-size: 14px;
+}
+.pair-room button svg {
+  font-size: 19px;
+}
+.pair-room .pair-foot,
+.pair-room .pair-rule {
+  font-size: 12px;
+  margin: 14px 0 0;
+  text-wrap: pretty;
+}
+.pair-room .pair-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-top: 1px dashed var(--line);
+  padding-top: 14px;
+}
+.pair-rule svg {
+  color: var(--accent);
+}
+.pair-prompt,
+.pair-mic,
+.pair-pending > div,
+.pair-tools,
+.pair-inks,
+.pair-guess form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pair-prompt {
+  text-align: left;
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.pair-prompt button {
+  color: var(--accent);
+}
+.pair-prompt h2,
+.pair-prompt strong {
+  color: var(--text);
+  font-weight: 650;
+}
+.pair-prompt strong {
+  margin-left: 4px;
+  font-size: 24px;
+}
+.pair-paper,
+.pair-artwork {
+  background: white;
+  border: 1px solid #d7bfb7;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 0 #9b72531a;
+}
+.pair-artwork {
+  width: 100%;
+  height: auto;
+  max-width: 480px;
+  margin: 10px auto 16px;
+}
+.pair-paper canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.pair-inks {
+  justify-content: center;
+  gap: 0;
+  margin: 12px 0 9px;
+}
+.pair-inks button {
+  width: 12.5%;
+  max-width: 55px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 8px;
+}
+.pair-inks span {
+  width: 26px;
+  height: 26px;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+}
+.pair-inks button[aria-pressed="true"] span {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.pair-inks button[aria-pressed="true"]:nth-last-child(-n + 2) {
+  background: var(--soft);
+  color: var(--accent);
+}
+.pair-inks i {
+  height: 14px;
+  width: 14px;
+  border-radius: 100%;
+  background: currentColor;
+}
+.pair-tools {
+  gap: 2px;
+}
+.pair-tools button:not(.primary) {
+  width: 44px;
+}
+.pair-tools button.primary {
+  margin-left: auto;
+}
+.pair-room .pair-song-art {
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 0 auto 15px;
+}
+.pair-song-art .arc-art {
+  width: 100%;
+  max-width: 310px;
+  margin: auto;
+}
+.pair-room audio {
+  display: block;
+  max-width: 100%;
+  width: 380px;
+  margin: 16px auto;
+}
+.pair-fields {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 12px;
+  text-align: left;
+  margin: 18px 0;
+}
+.pair-fields label {
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 0;
+}
+.pair-fields input {
+  margin-top: 6px;
+}
+.pair-room input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px;
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--arc-border);
+  outline-color: var(--accent);
+  font-size: 16px;
+}
+.pair-mic,
+.pair-pending > div {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+.pair-mic progress {
+  width: 140px;
+  height: 8px;
+  border: none;
+  appearance: none;
+  border-radius: 8px;
+  background: var(--soft);
+  overflow: hidden;
+  accent-color: var(--accent);
+}
+.pair-mic progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+.pair-mic progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.pair-mic audio {
+  margin: 0 auto;
+  order: -1;
+  width: 100%;
+}
+.pair-mic:not(.recording) > .primary {
+  min-width: 145px;
+}
+.pair-guess form {
+  margin: 18px 0;
+}
+.pair-guess .pair-hint {
+  color: var(--accent);
+  font-weight: 600;
+}
+.pair-guess .pair-hint svg {
+  display: inline;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.pair-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 12px 0;
+}
+.pair-options button {
+  min-height: 52px;
+  border: var(--arc-border);
+  background: var(--surface);
+  border-radius: 8px;
+  color: var(--text);
+}
+.pair-options button:disabled {
+  text-decoration: line-through;
+}
+.pair-pending > svg,
+.pair-result > svg {
+  margin: 28px auto 14px;
+  font-size: 48px;
+  color: var(--accent);
+}
+.pair-result {
+  margin: 20px auto 24px;
+}
+.pair-room b {
+  font-size: 18px;
+  color: var(--text);
+}
+.pair-empty .primary {
+  margin: 12px auto;
+}
+.pair-pending > div button {
+  color: var(--accent);
+}
+@media (hover: hover) {
+  .pair-options button:enabled:hover,
+  .pair-tools button:not(.primary):enabled:hover {
+    background: var(--soft);
+    color: var(--accent);
+  }
+}
+@media (max-width: 670px) {
+  .pair-room {
+    padding: 14px 12px 18px;
+  }
+  .pair-room h2 {
+    font-size: 18px;
+  }
+  .pair-room p,
+  .pair-prompt,
+  .pair-room button {
+    font-size: 13px;
+  }
+  .pair-room .pair-rule {
+    font-size: 11px;
+  }
+  .pair-prompt strong {
+    font-size: 20px;
+  }
+  .pair-room > .arc-tabs {
+    margin-bottom: 10px;
+  }
+  .pair-room button.primary {
+    padding: 9px 13px;
+  }
+  .pair-inks span {
+    width: 23px;
+    height: 23px;
+  }
+  .pair-inks button svg {
+    font-size: 17px;
+  }
+  .pair-tools button:not(.primary) {
+    width: 40px;
+  }
+  .pair-inks {
+    margin: 10px 0 6px;
+  }
+  .pair-fields {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .pair-fields label {
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr);
+    align-items: center;
+    font-size: 12px;
+  }
+  .pair-fields input {
+    margin: 0;
+  }
+  .pair-song-art .arc-art {
+    max-width: 240px;
+  }
+  .pair-mic progress {
+    width: 100px;
+  }
+  .pair-room .pair-foot {
+    font-size: 12px;
+  }
+}
