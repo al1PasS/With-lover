@@ -926,8 +926,7 @@ footer {
   background: var(--surface);
 }
 .place-paper { min-width: 0; }
-.place-caption { position: absolute; left: 22px; bottom: 16px; right: 140px; display: flex; align-items: center; gap: 12px; min-width: 0; color: #fffdfa; text-shadow: 0 1px 4px #000; }
-.place-caption::before { content: ""; position: absolute; inset: -12px -10px; border-radius: 8px; background: linear-gradient(90deg, #201b1666, #201b1600); pointer-events: none; }
+.place-caption { position: absolute; left: 22px; bottom: 16px; right: 140px; display: flex; align-items: center; gap: 12px; min-width: 0; color: #fffdfa; }
 .place-caption h2 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .place-caption time { position: relative; flex: 0 0 auto; font-size: 11px; letter-spacing: .1em; }
 .place-caption p { position: relative; min-width: 0; margin: 0; font-size: 12px; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2442,8 +2441,7 @@ footer {
   .garden-actions button { flex: 1; padding: 0 8px; }
   .gacha-machine { min-height: 220px; }
   .place-paper { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 0 8px; }
-  .place-caption { position: static; gap: 7px; color: var(--muted); text-shadow: none; }
-  .place-caption::before { display: none; }
+  .place-caption { position: static; gap: 7px; color: var(--muted); }
   .place-caption time { font-size: 10px; letter-spacing: 0; }
   .place-caption p { font-size: 11px; }
   .place-panorama-scroll .place-image-error { flex-direction: row; gap: 6px; font-size: 11px; }
