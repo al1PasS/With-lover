@@ -78,19 +78,23 @@ async function completeBanner(card: Locator, expectedRatio = 7) {
   const image = card.locator("img.place-panorama");
   await image.scrollIntoViewIfNeeded();
   await expect(image).toHaveAttribute("data-ready", "true");
-  const geometry = await viewport.evaluate((element) => {
+  const geometry = await viewport.evaluate(async (element) => {
     const image =
       element.querySelector<HTMLImageElement>("img.place-panorama")!;
     const frame = element.querySelector<HTMLElement>(".place-image-frame")!;
     const bounds = element.getBoundingClientRect();
     const imageBounds = image.getBoundingClientRect();
     const frameBounds = frame.getBoundingClientRect();
+    // srcset density correction rounds naturalWidth/Height to whole CSS pixels.
+    const bitmap = await createImageBitmap(image);
+    const naturalRatio = bitmap.width / bitmap.height;
+    bitmap.close();
     return {
       viewportRatio: bounds.width / bounds.height,
       frameRatio: frameBounds.width / frameBounds.height,
       // Check the actual rendered img, not just natural dimensions or a wrapper.
       imageRatio: imageBounds.width / imageBounds.height,
-      naturalRatio: image.naturalWidth / image.naturalHeight,
+      naturalRatio,
       objectFit: getComputedStyle(image).objectFit,
       horizontalOverflow: element.scrollWidth - element.clientWidth,
       verticalOverflow: element.scrollHeight - element.clientHeight,
@@ -135,7 +139,7 @@ async function completeBanner(card: Locator, expectedRatio = 7) {
       "the whole img fits edge-to-edge inside the banner",
     ).toBeLessThanOrEqual(1);
 }
-async function managementOutsideImage(card: Locator) {
+async function checkCardLayout(card: Locator) {
   const buttons = card.locator(".place-admin-actions button");
   await expect(buttons).toHaveCount(4);
   const geometry = await card.evaluate((element) => {
@@ -180,12 +184,10 @@ async function managementOutsideImage(card: Locator) {
     geometry.title.height,
     "city must not add a visible heading row",
   ).toBeLessThanOrEqual(1);
-  expect(expand.width, "expand touch width").toBeGreaterThanOrEqual(44);
-  expect(expand.height, "expand touch height").toBeGreaterThanOrEqual(44);
   for (const box of geometry.buttons) {
-    expect(box.width, "management touch width").toBeGreaterThanOrEqual(44);
-    expect(box.height, "management touch height").toBeGreaterThanOrEqual(44);
     if (geometry.desktop) {
+      expect(box.width, "management touch width").toBeGreaterThanOrEqual(44);
+      expect(box.height, "management touch height").toBeGreaterThanOrEqual(44);
       expect(
         box.top,
         "desktop management overlays the image",
@@ -204,6 +206,12 @@ async function managementOutsideImage(card: Locator) {
         "desktop management and expand touch targets must not overlap",
       ).toBe(true);
     } else {
+      expect(box.width).toBeGreaterThanOrEqual(32);
+      expect(box.height).toBeGreaterThanOrEqual(36);
+      expect(
+        Math.abs((box.top + box.bottom - caption.top - caption.bottom) / 2),
+        "each action is vertically centered with the caption",
+      ).toBeLessThanOrEqual(1);
       expect(
         box.top,
         "mobile management must not cover the panorama",
@@ -211,6 +219,8 @@ async function managementOutsideImage(card: Locator) {
     }
   }
   if (geometry.desktop) {
+    expect(expand.width, "expand touch width").toBeGreaterThanOrEqual(44);
+    expect(expand.height, "expand touch height").toBeGreaterThanOrEqual(44);
     expect(
       Math.abs(geometry.card.height - image.height),
       "desktop card has no extra paper height below the panorama (allow borders)",
@@ -248,24 +258,16 @@ async function managementOutsideImage(card: Locator) {
       expect(image.right - expand.right).toBeLessThanOrEqual(16);
     }
   } else {
+    await expect(card.locator(".place-expand")).toBeHidden();
     expect(
       caption.top,
       "mobile caption sits below the complete image",
     ).toBeGreaterThanOrEqual(image.bottom - 1);
-    expect(
-      expand.top - image.bottom,
-      "the 44px mobile caption/expand row starts immediately below the image",
-    ).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs(
-        (caption.top + caption.bottom) / 2 - (expand.top + expand.bottom) / 2,
-      ),
-      "caption text is vertically centered in its compact touch row",
-    ).toBeLessThanOrEqual(1);
-    expect(
-      caption.height,
-      "mobile caption occupies only one compact row",
-    ).toBeLessThanOrEqual(44);
+    expect(geometry.description.width).toBeGreaterThan(0);
+    expect(geometry.description.right).toBeLessThanOrEqual(management.left);
+    expect(management.width).toBeLessThanOrEqual(136);
+    expect(image.right - management.right).toBeGreaterThanOrEqual(0);
+    expect(image.right - management.right).toBeLessThanOrEqual(8);
     expect(geometry.date.top).toBeLessThan(geometry.description.bottom);
     expect(
       geometry.description.top,
@@ -276,23 +278,10 @@ async function managementOutsideImage(card: Locator) {
       overflow: "hidden",
       textOverflow: "ellipsis",
     });
-    expect(expand.top).toBeGreaterThanOrEqual(image.bottom - 1);
-    expect(expand.top, "expand shares the caption row").toBeLessThan(
-      caption.bottom,
-    );
-    expect(caption.top).toBeLessThan(expand.bottom);
-    expect(
-      management.top,
-      "mobile management gets its own compact row",
-    ).toBeGreaterThanOrEqual(expand.bottom - 1);
-    expect(
-      management.height,
-      "management row has no large padding",
-    ).toBeLessThanOrEqual(48);
     expect(
       geometry.card.height - image.height,
-      "mobile content outside the image stays within 100px",
-    ).toBeLessThanOrEqual(100);
+      "one compact row below the image, including the card borders",
+    ).toBeLessThanOrEqual(38);
   }
 }
 async function captureScreenshot(page: Page, name: string) {
@@ -302,15 +291,21 @@ async function captureScreenshot(page: Page, name: string) {
 }
 
 const layouts = [
+  { name: "mobile-320", width: 320, height: 640, dark: false },
   { name: "mobile-375", width: 375, height: 812, dark: false },
   { name: "mobile-390-dark", width: 390, height: 844, dark: true },
+  { name: "mobile-402", width: 402, height: 874, dark: false },
   { name: "tablet-768", width: 768, height: 1024, dark: false },
   { name: "desktop", width: 1440, height: 900, dark: false },
   { name: "landscape-dark", width: 844, height: 390, dark: true },
 ] as const;
 
 for (const layout of layouts) {
-  test(`${layout.name}: complete 7:1 banner, accessible viewer and centered on-demand reader`, async ({
+  const controls =
+    layout.width < 768
+      ? "compact caption and actions"
+      : "accessible viewer and centered on-demand reader";
+  test(`${layout.name}: complete 7:1 banner, ${controls}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: layout.width, height: layout.height });
@@ -327,25 +322,26 @@ for (const layout of layouts) {
     );
     await noOverflow(page);
     const card = page.locator(".custom-place").first();
-    await managementOutsideImage(card);
+    await checkCardLayout(card);
     for (const banner of await page.locator(".custom-place").all())
       await completeBanner(banner);
     await card.scrollIntoViewIfNeeded();
-    const loaded = await card
+    const loadedSrc = await card
       .locator("img.place-panorama")
-      .evaluate((image: HTMLImageElement) => ({
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-        src: image.currentSrc,
-      }));
-    expect(loaded.width / loaded.height).toBeCloseTo(7, 1);
-    expect(loaded.src).toContain("/api/v1/media/places/");
+      .evaluate((image: HTMLImageElement) => image.currentSrc);
+    expect(loadedSrc).toContain("/api/v1/media/places/");
     expect(readerCalls(api)).toHaveLength(0);
     expect(listCalls(api)).toHaveLength(1);
     for (const path of ["/memories", "/trash", "/anniversaries"])
       expect(listCalls(api, path)).toHaveLength(0);
     await captureScreenshot(page, layout.name);
 
+    if (layout.width < 768) {
+      await expect(
+        page.getByRole("button", { name: /^展开.*长卷$/ }),
+      ).toHaveCount(0);
+      return;
+    }
     const trigger = card.locator(".place-expand");
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "合成海湾 · 旅行长卷" });
@@ -430,14 +426,32 @@ for (const layout of layouts) {
       "theme updates must not reload the reader image",
     ).toHaveLength(1);
     await noOverflow(page);
-    if (layout.name === "mobile-390-dark")
-      await captureScreenshot(page, "reader-mobile-deepdark");
     await page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
     await expect(trigger).toBeFocused();
     await noOverflow(page);
   });
 }
+
+test("mobile visitors get the full caption width and no empty footer", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const api = await setup(page, { publicPlaces: true });
+  api.signedIn = false;
+  api.places[1].description = "";
+  await page.goto("/places");
+  await ready(page);
+  const cards = page.locator(".custom-place");
+  await expect(cards.getByRole("button")).toHaveCount(0);
+  const first = cards.first();
+  const image = await first.locator(".place-panorama-scroll").boundingBox();
+  const caption = await first.locator(".place-caption").boundingBox();
+  expect(caption!.width).toBeGreaterThanOrEqual(image!.width - 16);
+  expect(caption!.height).toBeLessThanOrEqual(36);
+  await expect(cards.nth(1).locator(".place-paper")).toHaveCSS("height", "0px");
+  await noOverflow(page);
+});
 
 test("tablet-768: true 8:1 banner keeps complete image and separate 44px overlay controls", async ({
   page,
@@ -488,7 +502,7 @@ test("tablet-768: true 8:1 banner keeps complete image and separate 44px overlay
   await ready(page);
   const card = page.locator(".custom-place").first();
   await completeBanner(card, 8);
-  await managementOutsideImage(card);
+  await checkCardLayout(card);
   await expect(card.locator("img.place-panorama")).toHaveJSProperty(
     "naturalWidth",
     width,
@@ -677,6 +691,7 @@ test("late private list response cannot repopulate footprints after logout", asy
 test("ordering and confirmed deletion update cards without unrelated list fetches", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 402, height: 874 });
   const api = await setup(page);
   await page.goto("/places");
   await ready(page);

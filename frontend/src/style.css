@@ -891,7 +891,7 @@ footer {
 .place-image-frame {
   position: relative;
   width: 100%;
-  aspect-ratio: var(--place-frame-ratio, var(--place-ratio, 7));
+  aspect-ratio: var(--place-ratio, 7);
   background: var(--paper);
 }
 .place-panorama {
@@ -903,6 +903,9 @@ footer {
   opacity: 0;
 }
 .place-panorama[data-ready="true"] { opacity: 1; }
+/* Reserve space while loading, then use the image's unrounded intrinsic ratio. */
+.place-panorama-scroll .place-image-frame:has([data-ready="true"]) { aspect-ratio: auto; }
+.place-panorama-scroll .place-panorama[data-ready="true"] { height: auto; }
 .place-image-status {
   position: absolute;
   inset: 0;
@@ -1558,7 +1561,8 @@ footer {
   border-radius: 12px;
 }
 @media (max-width: 767px) {
-  .loading-place { padding-bottom: calc(100% / 7 + 100px); }
+  .place-stories { --place-row-height: 36px; }
+  .loading-place { padding-bottom: calc(100% / 7 + var(--place-row-height) + 2px); }
 }
 .loading-anniversary-card { min-height: 132px; }
 .loading-number { width: 35%; height: 28px; }
@@ -2440,18 +2444,19 @@ footer {
   .garden-actions { width: 100%; }
   .garden-actions button { flex: 1; padding: 0 8px; }
   .gacha-machine { min-height: 220px; }
-  .place-paper { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 0 8px; }
-  .place-caption { position: static; gap: 7px; color: var(--muted); }
+  .place-paper { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 8px; }
+  .place-caption { position: static; flex: 1; gap: 7px; color: var(--muted); }
+  .place-caption:has(time, p) { min-height: var(--place-row-height); }
   .place-caption time { font-size: 10px; letter-spacing: 0; }
   .place-caption p { font-size: 11px; }
   .place-panorama-scroll .place-image-error { flex-direction: row; gap: 6px; font-size: 11px; }
   .place-panorama-scroll .place-image-error > svg { display: none; }
   .place-panorama-scroll .place-image-error button { padding: 0 8px; }
-  .place-card-footer { position: static; grid-column: 2; grid-row: 1; }
-  .place-expand { color: var(--accent); background: transparent; padding: 0 6px; font-size: 11px; }
-  .place-expand:hover:not(:disabled) { background: var(--soft); }
-  .place-admin-actions { position: static; grid-column: 1 / -1; justify-content: flex-end; gap: 0; padding: 0; background: transparent; backdrop-filter: none; }
-  .place-admin-actions button { color: var(--muted); }
+  .place-card-footer { display: none; }
+  .place-admin-actions { position: static; flex: none; gap: 0; padding: 0; background: transparent; backdrop-filter: none; }
+  .place-admin-actions button { min-width: 32px; min-height: var(--place-row-height); color: var(--muted); }
+  .place-admin-actions svg { width: 16px; height: 16px; }
+  .place-admin-actions button:focus-visible { outline-offset: -3px; }
   .place-admin-actions button:hover:not(:disabled) { background: var(--soft); color: var(--accent); }
   .place-viewer.modal { width: calc(100% - 16px); padding: 16px; }
   .place-viewer-header h2 { font-size: 18px; }

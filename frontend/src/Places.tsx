@@ -378,30 +378,21 @@ export function PlaceCard({
   onDelete,
 }: PlaceCardProps) {
   const [open, setOpen] = useState(false);
-  const [naturalRatio, setNaturalRatio] = useState<number | null>(null);
   const source = getPlaceImageSources(place);
   const identity = `${place.id}:${place.image?.version ?? source.src}`;
-  const metadataRatio = getPlacePanoramaRatio(place);
-  const ratio = naturalRatio ?? metadataRatio;
   const titleId = useId();
   // Only a new image closes the expanded reader; caption and ordering changes do not.
   useLayoutEffect(() => {
-    setNaturalRatio(null);
     setOpen(false);
   }, [identity]);
   const sizes =
-    "(min-width: 1500px) 1204px, (min-width: 1200px) 1134px, calc(100vw - 66px)";
+    "(min-width: 1500px) 1204px, (min-width: 1200px) 1134px, (min-width: 768px) calc(100vw - 66px), (min-width: 375px) calc(100vw - 46px), calc(100vw - 34px)";
   return (
     <article
       className="custom-place"
       id={`activity-${place.id}`}
       aria-labelledby={titleId}
-      style={
-        {
-          "--place-ratio": ratio,
-          "--place-frame-ratio": ratio,
-        } as CSSProperties
-      }
+      style={{ "--place-ratio": getPlacePanoramaRatio(place) } as CSSProperties}
     >
       <div className="place-panorama-scroll">
         <div className="place-image-frame">
@@ -413,9 +404,6 @@ export function PlaceCard({
             priority={index === 0}
             width={place.image?.width}
             height={place.image?.height}
-            onReady={(image) => {
-              setNaturalRatio(image.naturalWidth / image.naturalHeight);
-            }}
           />
         </div>
       </div>
