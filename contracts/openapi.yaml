@@ -82,7 +82,7 @@ paths:
     post:
       description: 首次出牌时服务端洗牌，重复最后一步可重试。只返回翻开过的牌，完成后才记分。
       parameters:
-        - { name: game, in: path, required: true, schema: { type: string, enum: [memory, duel] } }
+        - { name: game, in: path, required: true, schema: { type: string, enum: [memory, duel, highlow, blackjack] } }
       requestBody:
         required: true
         content:
@@ -98,6 +98,30 @@ paths:
         "401": { description: 需要登录 }
         "403": { description: 需要 CSRF }
         "409": { description: 对局或步骤不匹配 }
+  /games/{game}/replay:
+    post:
+      description: 按本局 ID 和逐帧操作复算完整对局。相同 ID 重试只计一次。
+      parameters:
+        - { name: game, in: path, required: true, schema: { type: string, enum: [snake, space] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GameReplay" }
+      responses:
+        "200":
+          description: 本局最终得分
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [score]
+                properties:
+                  score: { type: integer, minimum: 0, maximum: 120 }
+        "400": { description: 操作无效或对局未结束 }
+        "401": { description: 需要登录 }
+        "403": { description: 需要 CSRF }
+        "409": { description: 对局不匹配 }
   /auth/members:
     get:
       description: 当前双人空间的稳定账号 ID 与显示昵称，不返回登录用户名。
@@ -1233,7 +1257,7 @@ components:
             type: object
             required: [game, name, mine, best, last, plays]
             properties:
-              game: { type: string, enum: [letters, memory, duel, draw, hum] }
+              game: { type: string, enum: [letters, memory, duel, draw, hum, snake, space, highlow, blackjack] }
               name: { type: string }
               mine: { type: boolean }
               best: { type: integer, nullable: true }
@@ -1266,12 +1290,26 @@ components:
         id: { type: string, format: uuid }
         turn: { type: integer, minimum: 0, maximum: 35 }
         choice: { type: integer, minimum: 0, maximum: 15 }
+    GameReplay:
+      type: object
+      required: [id, inputs]
+      properties:
+        id: { type: string, format: uuid }
+        inputs: { type: string, pattern: "^[0-3]+$", maxLength: 1200, description: 贪吃蛇按右下左上编码为 0 至 3，星球保卫战按停左右编码为 0 至 2。 }
+    BlackjackHand:
+      type: object
+      required: [player, dealer, points]
+      properties:
+        player: { type: array, items: { type: integer } }
+        dealer: { type: array, items: { type: integer }, description: 停牌前只返回明牌 }
+        points: { type: integer, nullable: true }
     GameTurn:
       type: object
       required: [moves, faces, score]
       properties:
         moves: { type: array, items: { type: integer } }
         faces: { type: array, items: { type: integer } }
+        hands: { type: array, items: { $ref: "#/components/schemas/BlackjackHand" } }
         score: { type: integer, nullable: true }
     PlaceImageVariant:
       type: object

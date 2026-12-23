@@ -32,7 +32,8 @@ class GameService {
         var standings = db.query("""
             SELECT g.game, a.nickname, a.id = ? mine, max(r.score) best, count(r.score) plays,
                    (array_agg(r.score ORDER BY r.updated_at DESC, r.id))[1] latest
-            FROM accounts a CROSS JOIN (VALUES ('letters'), ('memory'), ('duel'), ('draw'), ('hum')) AS g(game)
+            FROM accounts a CROSS JOIN (VALUES ('letters'), ('memory'), ('duel'), ('draw'), ('hum'),
+                ('snake'), ('space'), ('highlow'), ('blackjack')) AS g(game)
             LEFT JOIN game_runs r ON r.player = a.id AND r.game = g.game AND r.score IS NOT NULL
             GROUP BY g.game, a.id ORDER BY g.game, best DESC NULLS LAST, a.id
             """, (rs, i) -> new Standing(rs.getString("game"), rs.getString("nickname"), rs.getBoolean("mine"),
@@ -84,15 +85,25 @@ class GameService {
         return hall(me);
     }
 
-    record Turn(List<Integer> moves, List<Integer> faces, Integer score) {}
+    record Hand(List<Integer> player, List<Integer> dealer, Integer points) {}
+    record Turn(List<Integer> moves, List<Integer> faces, Integer score, List<Hand> hands) {
+        Turn(List<Integer> moves, List<Integer> faces, Integer score) {
+            this(moves, faces, score, List.of());
+        }
+    }
     private record Run(String deck, String moves) {}
 
     @Transactional
     public Turn play(short me, String game, GameController.Move move) {
-        if (!game.equals("memory") && !game.equals("duel")) throw invalid();
+        String deck = switch (game) {
+            case "memory" -> "0123456701234567";
+            case "duel" -> "001122";
+            case "highlow", "blackjack" -> PlayingCards.DECK;
+            default -> throw invalid();
+        };
         if (move.turn() == 0) {
             db.update("DELETE FROM game_runs WHERE updated_at < now() - interval '1 day' AND score IS NULL AND letter_round IS NULL");
-            var cards = new ArrayList<>(Arrays.asList((game.equals("memory") ? "0123456701234567" : "001122").split("")));
+            var cards = new ArrayList<>(Arrays.asList(deck.split("")));
             Collections.shuffle(cards);
             db.update("INSERT INTO game_runs(id,player,game,deck) VALUES (?,?,?,?) ON CONFLICT (id) DO NOTHING",
                 move.id(), me, game, String.join("", cards));
@@ -113,14 +124,45 @@ class GameService {
         db.update("UPDATE game_runs SET moves = ?, score = ?, updated_at = clock_timestamp() WHERE id = ?",
             moves, turn.score(), move.id());
         if (turn.score() != null) {
-            activities.record("games", game, "completed", game.equals("memory") ? "星光翻翻乐" : "小熊猜拳",
-                "完成一局，得了 " + turn.score() + " 分", "/play/" + game);
+            completed(game, turn.score());
         }
         return turn;
     }
 
+    record Result(int score) {}
+
+    @Transactional
+    public Result finish(short me, String game, GameController.Replay replay) {
+        int score = ActionReplay.score(game, replay.id(), replay.inputs());
+        // Keep just the result. The input log is needed only while validating this request.
+        int inserted = db.update("INSERT INTO game_runs(id,player,game,score) VALUES (?,?,?,?) ON CONFLICT (id) DO NOTHING",
+            replay.id(), me, game, score);
+        if (inserted == 1) {
+            completed(game, score);
+        } else if (!db.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM game_runs WHERE id=? AND player=? AND game=? AND score=?)
+            """, Boolean.class, replay.id(), me, game, score)) {
+            throw conflict();
+        }
+        return new Result(score);
+    }
+
+    private void completed(String game, int score) {
+        String title = switch (game) {
+            case "memory" -> "星光翻翻乐";
+            case "duel" -> "小熊猜拳";
+            case "highlow" -> "扑克猜大小";
+            case "blackjack" -> "二十一点";
+            case "snake" -> "贪吃蛇";
+            case "space" -> "星球保卫战";
+            default -> throw invalid();
+        };
+        activities.record("games", game, "completed", title, "完成一局，得了 " + score + " 分", "/play/" + game);
+    }
+
     // Replay a bounded turn log. Only faces already played can leave the server.
     static Turn replay(String game, String deck, String log) {
+        if (game.equals("highlow") || game.equals("blackjack")) return PlayingCards.replay(game, deck, log);
         List<Integer> moves = new ArrayList<>(), faces = new ArrayList<>();
         Set<Integer> matched = new HashSet<>();
         int points = 0;
@@ -150,11 +192,11 @@ class GameService {
         return new Turn(moves, faces, score);
     }
 
-    private static ResponseStatusException invalid() {
+    static ResponseStatusException invalid() {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, "这一步无法走，请检查剩余的牌");
     }
 
-    private static ResponseStatusException conflict() {
+    static ResponseStatusException conflict() {
         return new ResponseStatusException(HttpStatus.CONFLICT, "这一局已更新或结束，请重新进入游戏");
     }
 }

@@ -1,0 +1,325 @@
+@media (min-width: 1001px) {
+  .arc-shelf {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .arc-shelf .arc-board {
+    padding-block: 14px;
+  }
+  .arc-shelf .arc-board p {
+    margin-top: 8px;
+  }
+  .arc-shelf .arc-rank {
+    min-height: 52px;
+  }
+  .arc-shelf .arc-rank-label {
+    min-height: 30px;
+  }
+  .arc-shelf .arc-tabs {
+    margin: 10px 0 2px;
+    gap: 2px;
+  }
+  .arcade .arc-shelf .arc-tabs button {
+    min-height: 34px;
+  }
+}
+.arc-shelf .arc-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.arc-shelf .arc-tabs button {
+  min-height: 38px;
+}
+@media (pointer: coarse), (max-width: 800px) {
+  .arcade .arc-shelf .arc-tabs button {
+    min-height: 44px;
+  }
+}
+.arcade .arc-challenge.arc-snake > div {
+  background: linear-gradient(#89cdbd, #def1c7);
+}
+.arcade .arc-challenge.arc-space > div {
+  background: linear-gradient(155deg, #383968, #8f80be);
+}
+.arcade .arc-challenge.arc-blackjack > div,
+.poker-cover.arc-blackjack {
+  background: linear-gradient(150deg, #94c6b7, #b1e2df);
+}
+.arcade .arc-challenge.arc-highlow > div,
+.poker-cover.arc-highlow {
+  background: linear-gradient(145deg, #f39a99, #ffcda3);
+}
+[data-theme="dark"]
+  .arcade
+  .arc-challenge:is(.arc-snake, .arc-space, .arc-blackjack, .arc-highlow)
+  > div,
+[data-theme="dark"] .poker-cover {
+  filter: brightness(0.86);
+}
+.poker {
+  max-width: 440px;
+  margin: auto;
+}
+.poker-cover {
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+.poker h2 {
+  margin-bottom: 16px;
+}
+.poker .primary {
+  min-width: 150px;
+  font-size: 15px;
+}
+.poker .arc-meta {
+  margin-bottom: 14px;
+}
+.poker-felt {
+  background: radial-gradient(ellipse at top, #517f72, #295552);
+  border-radius: 12px;
+  outline: 1px dashed #fce6b961;
+  outline-offset: -7px;
+  color: #fff5da;
+  padding: 16px 12px 20px;
+}
+[data-theme="dark"] .poker-felt {
+  background: radial-gradient(ellipse at top, #365c56, #193f42);
+}
+.poker-felt p {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+.poker-hand {
+  display: grid;
+  margin: auto;
+  width: 100%;
+  justify-content: center;
+  font-size: 17px;
+}
+.poker-hand + p {
+  margin-top: 14px;
+}
+.poker-pair {
+  display: flex;
+  gap: 10%;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 12px 32px;
+}
+.playing-card {
+  display: inline-grid;
+  position: relative;
+  place-items: center;
+  background: #fffaf2;
+  color: #373348;
+  font: bold 17px/1 system-ui;
+  width: 3.7em;
+  aspect-ratio: 5/7;
+  box-shadow:
+    0 2px 0 #beaf9a,
+    0 3px 6px #16343a59;
+  border-radius: 7px;
+  border: 1px solid #e2d9c6;
+  vertical-align: middle;
+  animation: arc-flip 0.23s ease-out;
+}
+.playing-card.red {
+  color: #bf3655;
+}
+.playing-card b {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  left: 5%;
+  top: 4%;
+}
+.playing-card b:last-child {
+  inset: auto 5% 4% auto;
+  transform: rotate(180deg);
+}
+.playing-card b svg {
+  font-size: 0.75em;
+}
+.playing-card > svg {
+  font-size: 1.65em;
+}
+.card-back {
+  background:
+    repeating-linear-gradient(45deg, #fff2 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(-45deg, #fff2 0 1px, transparent 1px 7px), #a5415a;
+  border: 4px solid #fff9e5;
+  color: #ffdf9d;
+}
+.card-back svg {
+  background: #a5415a;
+  border: 1px solid;
+  border-radius: 50%;
+  padding: 4px;
+}
+.poker-pair .playing-card {
+  font-size: clamp(20px, 6vw, 27px);
+}
+.poker-result {
+  margin: 16px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.poker-history,
+.poker-choices {
+  display: flex;
+  gap: 5px;
+}
+.poker-history {
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+.poker-history span {
+  flex: 1;
+  background: var(--bg);
+  color: var(--muted);
+  line-height: 28px;
+  border-radius: 5px;
+}
+.poker-history span.dealt {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.poker-choices {
+  gap: 12px;
+}
+.poker-choices button,
+.action-pad button {
+  flex: 1;
+  border: var(--arc-border);
+  background: var(--surface);
+  color: var(--accent);
+  border-radius: 9px;
+  font-weight: 600;
+  box-shadow: 0 3px var(--line);
+}
+.poker-choices button:active,
+.action-pad button:active {
+  background: var(--soft);
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .poker-choices button:hover,
+  .action-pad button:hover {
+    border-color: var(--accent);
+  }
+}
+@media (max-width: 430px) {
+  .poker-hand,
+  .poker-hand .playing-card {
+    font-size: 14px;
+  }
+  .poker-history {
+    gap: 3px;
+  }
+}
+.action-game {
+  padding: 14px 16px 22px;
+  max-width: 472px;
+  margin: auto;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.action-game .arc-meta {
+  margin-bottom: 8px;
+  min-height: 44px;
+}
+.action-game .arc-meta > :last-child {
+  min-width: 64px;
+}
+.action-field {
+  position: relative;
+  max-width: min(100%, max(240px, 55vh));
+  margin: auto;
+}
+.action-field canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.action-field canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.action-field canvas.active,
+.action-pad button {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.action-overlay,
+.action-launch {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  border-radius: 12px;
+}
+.action-overlay {
+  background: #201a29cd;
+  color: #fff9ec;
+}
+.action-overlay p {
+  font-size: 14px;
+  margin-top: 6px;
+}
+.action-launch {
+  justify-content: flex-end;
+  padding-bottom: 16%;
+}
+.action-field .primary {
+  min-width: 138px;
+  font-size: 15px;
+  box-shadow: 0 3px #63213666;
+}
+.action-pad {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.action-pad button {
+  min-height: 50px;
+  font-size: 14px;
+}
+@media (max-width: 670px) {
+  .action-game {
+    padding: 6px 10px 16px;
+  }
+  .action-game .arc-rule {
+    margin: 16px 4px 0;
+  }
+}
+/* Keep the controls clear of the floating navigation on short phones. */
+.action-pad,
+.poker-controls {
+  scroll-margin-bottom: 14px;
+}
+@media (max-width: 767px) and (max-height: 700px) {
+  .poker-felt {
+    padding-block: 12px;
+  }
+  .poker-hand + p {
+    margin-top: 8px;
+  }
+  .poker-result {
+    margin: 8px 0;
+  }
+  .poker-history {
+    margin-bottom: 10px;
+  }
+  .poker .arc-meta {
+    margin-bottom: 8px;
+  }
+}
+body:has(.action-game, .poker) .silk-cursor-trail {
+  display: none;
+}

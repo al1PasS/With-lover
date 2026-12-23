@@ -384,7 +384,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    game: "memory" | "duel";
+                    game: "memory" | "duel" | "highlow" | "blackjack";
                 };
                 cookie?: never;
             };
@@ -425,6 +425,78 @@ export interface paths {
                     content?: never;
                 };
                 /** @description 对局或步骤不匹配 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{game}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 按本局 ID 和逐帧操作复算完整对局。相同 ID 重试只计一次。 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    game: "snake" | "space";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GameReplay"];
+                };
+            };
+            responses: {
+                /** @description 本局最终得分 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            score: number;
+                        };
+                    };
+                };
+                /** @description 操作无效或对局未结束 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 需要登录 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 需要 CSRF */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 对局不匹配 */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4166,7 +4238,7 @@ export interface components {
             challenges: components["schemas"]["ChallengeView"][];
             standings: {
                 /** @enum {string} */
-                game: "letters" | "memory" | "duel" | "draw" | "hum";
+                game: "letters" | "memory" | "duel" | "draw" | "hum" | "snake" | "space" | "highlow" | "blackjack";
                 name: string;
                 mine: boolean;
                 best: number | null;
@@ -4194,9 +4266,22 @@ export interface components {
             turn: number;
             choice: number;
         };
+        GameReplay: {
+            /** Format: uuid */
+            id: string;
+            /** @description 贪吃蛇按右下左上编码为 0 至 3，星球保卫战按停左右编码为 0 至 2。 */
+            inputs: string;
+        };
+        BlackjackHand: {
+            player: number[];
+            /** @description 停牌前只返回明牌 */
+            dealer: number[];
+            points: number | null;
+        };
         GameTurn: {
             moves: number[];
             faces: number[];
+            hands?: components["schemas"]["BlackjackHand"][];
             score: number | null;
         };
         PlaceImageVariant: {

@@ -19,6 +19,7 @@ import {
 import { Link } from "react-router-dom";
 import { newRun, play } from "./gamesApi";
 import { matchedCards, duelPoints, type Solo, type Turn } from "./rules";
+import CardTable from "./CardTable";
 import { BearScene } from "./Art";
 
 const hands = ["石头", "布", "剪刀"];
@@ -177,7 +178,7 @@ export default function SoloGame({
     }
   }
   const GameBoard = game === "memory" ? Memory : Duel;
-  if (turn.score !== null) {
+  if (turn.score !== null && (game === "duel" || game === "memory")) {
     const { moves, faces: played } = turn;
     const pairs = matchedCards(turn).size / 2;
     return (
@@ -211,7 +212,17 @@ export default function SoloGame({
   }
   return (
     <div className="arc-solo" aria-busy={busy}>
-      <GameBoard turn={turn} choose={choose} locked={busy || !!retry} />
+      {game === "highlow" || game === "blackjack" ? (
+        <CardTable
+          game={game}
+          turn={turn}
+          choose={choose}
+          locked={busy || !!retry}
+          restart={restart}
+        />
+      ) : (
+        <GameBoard turn={turn} choose={choose} locked={busy || !!retry} />
+      )}
       {retry && (
         <div className="arc-error" role="alert">
           {retry.message}

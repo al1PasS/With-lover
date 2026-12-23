@@ -51,6 +51,13 @@ class GameController {
         return privateResponse(games.play(player(auth), game, move));
     }
 
+    record Replay(@NotNull UUID id, @NotNull @Size(min=1, max=1200) @Pattern(regexp="[0-3]+") String inputs) {}
+
+    @PostMapping("/{game}/replay")
+    ResponseEntity<GameService.Result> finish(Authentication auth, @PathVariable String game, @Valid @RequestBody Replay replay) {
+        return privateResponse(games.finish(player(auth), game, replay));
+    }
+
     record Challenge(@NotNull UUID id, UUID previousId, @NotBlank @Size(max=80) String answer,
                      @NotNull @Size(max=60) String hint, @NotBlank @Size(max=699052) String media) {}
     record Guess(@NotNull UUID id, @NotNull @Min(0) @Max(2) Integer turn, @NotBlank @Size(max=80) String text) {}

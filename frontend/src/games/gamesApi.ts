@@ -1,3 +1,4 @@
+import { cardTurn } from "./cards";
 import { activityChanged, demoActivity } from "../Activity";
 import { ApiError, request } from "../api/client";
 import { demoIdentity, demoMemberName } from "../members";
@@ -7,6 +8,8 @@ import {
   normalizeGuess,
   type PairGame,
   type Challenge,
+  type ActionGame,
+  type Replay,
   type Draft,
   type Guess,
   duelPoints,
@@ -166,9 +169,11 @@ export function runId() {
 
 export function newRun(game: Solo) {
   const id = runId();
-  const deck = demo
-    ? [...(game === "memory" ? "0123456701234567" : "001122")].map(Number)
-    : [];
+  const deck = !demo
+    ? []
+    : game === "memory" || game === "duel"
+      ? [...(game === "memory" ? "0123456701234567" : "001122")].map(Number)
+      : Array.from({ length: 52 }, (_, i) => i);
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -192,11 +197,18 @@ export async function play(
     if (next.score !== null) activityChanged();
     return next;
   }
-  const next: Turn = {
-    moves: [...current.moves, choice],
-    faces: [...current.faces, run.deck[game === "memory" ? choice : move.turn]],
-    score: null,
-  };
+  const moves = [...current.moves, choice];
+  const next: Turn =
+    game === "blackjack" || game === "highlow"
+      ? cardTurn(game, run.deck, moves)
+      : {
+          moves,
+          faces: [
+            ...current.faces,
+            run.deck[game === "memory" ? choice : move.turn],
+          ],
+          score: null,
+        };
   if (game === "duel" && next.moves.length === 6)
     next.score = next.moves.reduce(
       (sum, hand, i) => sum + duelPoints(hand, next.faces[i]),
@@ -207,20 +219,40 @@ export async function play(
     if (pairs === 8 || next.moves.length === 36)
       next.score = 10 * pairs + 36 - next.moves.length;
   }
-  if (next.score !== null) {
-    const data = read();
-    add(data, demoIdentity(user), game, next.score);
-    localStorage.setItem(key, JSON.stringify(data));
-    demoActivity(
-      "games",
-      game,
-      "completed",
-      titles[game],
-      `完成一局，得了 ${next.score} 分`,
-      "/play/" + game,
-    );
-  }
+  if (next.score !== null) recordDemoScore(user, game, next.score);
   return next;
+}
+
+function recordDemoScore(user: string, game: Solo | ActionGame, score: number) {
+  const data = read();
+  add(data, demoIdentity(user), game, score);
+  localStorage.setItem(key, JSON.stringify(data));
+  demoActivity(
+    "games",
+    game,
+    "completed",
+    titles[game],
+    `完成一局，得了 ${score} 分`,
+    "/play/" + game,
+  );
+}
+
+export async function finishAction(
+  user: string,
+  game: ActionGame,
+  replay: Replay,
+  score: number,
+) {
+  if (demo) {
+    recordDemoScore(user, game, score);
+    return score;
+  }
+  const result = await request<{ score: number }>(`/games/${game}/replay`, {
+    method: "POST",
+    body: JSON.stringify(replay),
+  });
+  activityChanged();
+  return result.score;
 }
 
 type Command =

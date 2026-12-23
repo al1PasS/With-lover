@@ -96,4 +96,22 @@ class GameIntegrationTest {
         assertTrue(db.queryForObject("SELECT score FROM game_runs WHERE id=?",Integer.class,id) <= 120);
         assertEquals(1, db.queryForObject("SELECT count(*) FROM activity_events WHERE module = 'games'", Integer.class));
     }
+
+    @Test void actionScoresAreReplayedOnceAndBoundToThePlayer() throws Exception {
+        String path = BASE + "/snake/replay";
+        var id = new UUID(0,0x1234);
+        String body = json.writeValueAsString(Map.of("id",id,"inputs","0".repeat(10),"score",120));
+        mvc.perform(post(path).with(one).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        mvc.perform(post(path).with(one).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsString(Map.of("id",id,"inputs","00")))).andExpect(status().isBadRequest());
+        for (int i=0;i<2;i++) {
+            mvc.perform(post(path).with(one).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.score").value(10));
+        }
+        mvc.perform(post(path).with(two).with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isConflict());
+        mvc.perform(get(BASE).with(two)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.standings[?(@.game == 'snake' && @.mine == false)].plays").value(org.hamcrest.Matchers.contains(1)));
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM activity_events WHERE module='games'", Integer.class));
+    }
 }

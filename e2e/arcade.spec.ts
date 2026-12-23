@@ -203,3 +203,171 @@ test("garden and dinner still open as private activities", async ({ page }) => {
   await expect(page.locator(".gacha-card p")).toContainText("，");
   await fits(page);
 });
+
+async function aboveMobileNavigation(page: Page, selector: string) {
+  const navigation = await page.locator(".mobile-nav").boundingBox();
+  await expect
+    .poll(async () => {
+      const controls = await page.locator(selector).boundingBox();
+      return controls && controls.y + controls.height;
+    })
+    .toBeLessThan(navigation!.y);
+}
+
+async function verifyScore(page: Page, before: string) {
+  const result = page.getByRole("heading", { name: /本局 \d+ 分/ });
+  await expect(result).toBeVisible({ timeout: 20000 });
+  const score = (await result.innerText()).match(/\d+/)![0];
+  const row = page.locator(".arc-rank").filter({ hasText: "我 · " });
+  const plays = Number(before.match(/(\d+) 局/)?.[1] ?? 0);
+  await expect(row).toContainText(`我 · ${plays + 1} 局`);
+  await expect(row.locator(":scope > span")).toHaveText(score);
+  await fits(page);
+  if (real)
+    expect(
+      await page.evaluate(() => localStorage.getItem("shiguang:arcade")),
+    ).toBeNull();
+}
+
+test("snake pauses, accepts keyboard turns and retries a lost result only once", async ({
+  page,
+}, info) => {
+  await login(page, "activity-one");
+  await page.getByRole("link", { name: /贪吃蛇/ }).click();
+  const before = await page
+    .locator(".arc-rank")
+    .filter({ hasText: "我 · " })
+    .innerText();
+  if (real)
+    await page.route(
+      "**/games/snake/replay",
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+  await page.getByRole("button", { name: "开始游戏" }).click();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".arc-meta")).toContainText("草莓 1 / 12");
+  await page.getByRole("button", { name: "暂停" }).click();
+  await page.screenshot({ path: info.outputPath("pause.png") });
+  await page.getByRole("button", { name: "继续游戏" }).click();
+  await page.keyboard.press("ArrowUp");
+  if (real) await page.getByRole("button", { name: "重试保存" }).click();
+  await verifyScore(page, before);
+  await expect(page.locator(".action-overlay")).toContainText("撞到围栏了");
+  await page.getByRole("button", { name: "再来一局" }).click();
+  await expect(page.locator(".arc-meta")).toContainText("草莓 0 / 12");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(page.getByRole("button", { name: "继续游戏" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "开始游戏" })).toBeVisible();
+});
+
+test("space responds to dragging, fires automatically and saves its score", async ({
+  page,
+}, info) => {
+  test.setTimeout(45000);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await login(page, "activity-two");
+  await page.getByRole("link", { name: /星球保卫战/ }).click();
+  const before = await page
+    .locator(".arc-rank")
+    .filter({ hasText: "我 · " })
+    .innerText();
+  await page.getByRole("button", { name: "开始游戏" }).click();
+  await expect(page.locator(".arc-meta")).toContainText("4 分");
+  await aboveMobileNavigation(page, ".action-pad");
+  const field = page.locator(".action-field canvas");
+  const rect = (await field.boundingBox())!;
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height * 0.9);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width * 0.2, rect.y + rect.height * 0.9, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await page.screenshot({ path: info.outputPath("space.png") });
+  await verifyScore(page, before);
+  await page.getByRole("button", { name: "再来一局" }).click();
+  await expect(page.locator(".arc-meta")).toContainText("护盾 3 / 3");
+});
+
+test("ten high-low guesses reveal one card each and leave a ranking", async ({
+  page,
+}, info) => {
+  await login(page, "activity-one");
+  await page.getByRole("link", { name: /扑克猜大小/ }).click();
+  const before = await page
+    .locator(".arc-rank")
+    .filter({ hasText: "我 · " })
+    .innerText();
+  await page.getByRole("button", { name: "开始发牌" }).click();
+  for (let i = 0; i < 10; i++) {
+    await expect(page.locator(".poker-pair .card-back")).toHaveCount(1);
+    await expect(page.locator(".arc-meta")).toContainText(
+      `第 ${i + 1} / 10 回合`,
+    );
+    await page.getByRole("button", { name: i % 2 ? "猜大" : "猜小" }).click();
+    await expect(page.locator(".poker-history .dealt")).toHaveCount(i + 1);
+    if (i === 2)
+      await page.screenshot({ path: info.outputPath("highlow.png") });
+  }
+  await verifyScore(page, before);
+  await page.getByRole("button", { name: "再来一局" }).click();
+  await expect(page.getByRole("button", { name: "开始发牌" })).toBeVisible();
+  await page.getByRole("link", { name: "返回游戏厅" }).first().click();
+  await page.getByRole("button", { name: "猜大小", exact: true }).click();
+  await expect(
+    page.locator(".arc-rank").filter({ hasText: "我 · " }),
+  ).toContainText(/\d+ 局/);
+});
+
+test("blackjack reveals the hidden card only on resolution, and totals three hands", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await login(page, "activity-two");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.getByRole("link", { name: /二十一点/ }).click();
+  const before = await page
+    .locator(".arc-rank")
+    .filter({ hasText: "我 · " })
+    .innerText();
+  for (let i = 0; i < 3; i++) {
+    await page
+      .getByRole("button", { name: i === 0 ? "开始发牌" : "下一回合" })
+      .click();
+    await expect(page.locator(".arc-meta")).toContainText(
+      `第 ${i + 1} / 3 回合`,
+    );
+    await fits(page);
+    await aboveMobileNavigation(page, ".poker-controls");
+    if (i === 0)
+      await page.screenshot({ path: info.outputPath("blackjack.png") });
+    if (await page.getByRole("button", { name: "要牌" }).isVisible()) {
+      await expect(page.getByRole("img", { name: "暗牌" })).toHaveCount(1);
+      if (i === 0) {
+        const count = await page
+          .locator(".poker-hand")
+          .last()
+          .locator(".playing-card")
+          .count();
+        await page.getByRole("button", { name: "要牌" }).click();
+        await expect(
+          page.locator(".poker-hand").last().locator(".playing-card"),
+        ).toHaveCount(count + 1);
+      }
+      const stand = page.getByRole("button", { name: "停牌" });
+      if (await stand.isVisible()) await stand.click();
+    }
+    await expect(page.locator(".poker-history .dealt")).toHaveCount(i + 1);
+    await expect(page.locator(".card-back")).toHaveCount(0);
+  }
+  await verifyScore(page, before);
+  const points = await page.locator(".poker-history .dealt").allTextContents();
+  await expect(page.locator(".poker-finish h2")).toHaveText(
+    `本局 ${points.reduce((sum, n) => sum + Number(n), 0)} 分`,
+  );
+});

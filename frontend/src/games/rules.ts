@@ -9,7 +9,11 @@ export type Challenge = components["schemas"]["ChallengeView"];
 export type Draft = components["schemas"]["ChallengeDraft"];
 export type Guess = components["schemas"]["ChallengeGuess"];
 export type PairGame = Challenge["game"];
-export type Solo = "memory" | "duel";
+export type CardGame = "highlow" | "blackjack";
+export type Solo = "memory" | "duel" | CardGame;
+export type ActionGame = "snake" | "space";
+export type Hand = components["schemas"]["BlackjackHand"];
+export type Replay = components["schemas"]["GameReplay"];
 export function normalizeGuess(text: string) {
   return text
     .normalize("NFKC")
@@ -23,10 +27,24 @@ export const titles = {
   hum: "十秒哼歌",
   memory: "星光翻翻乐",
   duel: "小熊猜拳",
+  snake: "贪吃蛇",
+  space: "星球保卫战",
+  highlow: "扑克猜大小",
+  blackjack: "二十一点",
   garden: "我们的小芽",
   gacha: "今晚吃什么",
 };
-export const games: Game[] = ["letters", "draw", "hum", "memory", "duel"];
+export const games: Game[] = [
+  "letters",
+  "draw",
+  "hum",
+  "snake",
+  "space",
+  "memory",
+  "duel",
+  "highlow",
+  "blackjack",
+];
 
 export function matchedCards({ moves, faces }: Turn) {
   const matched = new Set<number>();

@@ -9,6 +9,7 @@ import {
   MusicNotes,
   Sparkle,
   Star,
+  Spade,
 } from "@phosphor-icons/react";
 
 // The game covers share the same little cast and paper-cut scenery.
@@ -681,6 +682,241 @@ export function SongScene() {
           />
         </g>
       </g>
+    </svg>
+  );
+}
+
+export function CardScene({ blackjack = false }: { blackjack?: boolean }) {
+  const id = useId();
+  return (
+    <svg className="arc-art" aria-hidden="true" viewBox="0 0 400 188">
+      <Palette id={id} />
+      <g
+        fill="#fff7e5"
+        opacity=".43"
+        transform="translate(-56 39) scale(.74 .63)"
+      >
+        <Clouds />
+      </g>
+      <Dots
+        points={[
+          [46, 74, 10],
+          [82, 32, 4],
+          [293, 26, 7],
+          [346, 110, 14],
+          [242, 17, 4],
+          [69, 150, 6],
+        ]}
+      />
+      <ellipse
+        cx="208"
+        cy="169"
+        rx="137"
+        ry="12"
+        fill="#723957"
+        opacity=".14"
+      />
+      <g
+        transform={
+          blackjack
+            ? "translate(141 97) rotate(-10) scale(.83)"
+            : "translate(263 112) rotate(12) scale(.74)"
+        }
+      >
+        <Head id={id} bunny={!blackjack} />
+      </g>
+      {(blackjack ? ["A", "K"] : ["3", "9"]).map((rank, i) => {
+        const Icon = i ? Heart : Spade;
+        const color = i ? "#cf4863" : "#49445e";
+        return (
+          <g
+            key={rank}
+            transform={`translate(${(blackjack ? 208 : 116) + i * 62} ${103 + i * 4}) rotate(${i ? 13 : -12})`}
+          >
+            <rect
+              x="-43"
+              y="-61"
+              width="86"
+              height="121"
+              rx="10"
+              fill="#c7897a"
+            />
+            <rect
+              x="-43"
+              y="-64"
+              width="86"
+              height="120"
+              rx="10"
+              fill="#fff9e8"
+              stroke="#da9580"
+              strokeWidth="2"
+            />
+            {[0, 180].map((angle) => (
+              <text
+                key={angle}
+                transform={`rotate(${angle} 0 -4)`}
+                x="-34"
+                y="-36"
+                fontSize="26"
+                fontWeight="bold"
+                fill={color}
+              >
+                {rank}
+              </text>
+            ))}
+            <Icon weight="fill" x="-24" y="-28" size="48" color={color} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export function SnakeScene() {
+  const id = useId();
+  return (
+    <svg className="arc-art" aria-hidden="true" viewBox="0 0 400 188">
+      <Palette id={id} />
+      <g fill="#f3f5ce" transform="translate(-60 16) scale(.73 .69)">
+        <Clouds />
+      </g>
+      <path fill="#acd594" d="M0 154Q90 112 196 146T400 141V188H0Z" />
+      <ellipse
+        cx="180"
+        cy="161"
+        rx="128"
+        ry="11"
+        fill="#549064"
+        opacity=".37"
+      />
+      <path
+        d="M65 112Q91 161 126 132T181 135T229 97"
+        stroke="#4e9876"
+        strokeWidth="46"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M65 109Q91 158 126 129T181 132T229 94"
+        stroke="#92cb7c"
+        strokeWidth="38"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M65 103Q91 152 126 123T181 126"
+        stroke="#e2efac"
+        strokeDasharray="2 21"
+        strokeWidth="10"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <g transform="translate(222 74) rotate(-10)">
+        <ellipse
+          rx="55"
+          ry="45"
+          fill="#a0d988"
+          stroke="#549567"
+          strokeWidth="3"
+        />
+        <ellipse cx="8" cy="22" rx="41" ry="18" fill="#edf1b1" />
+        {[0, 1].map((i) => (
+          <g key={i} transform={`translate(${i * 42 - 11} -5)`}>
+            <ellipse rx="6" ry="8" fill="#46373d" />
+            <circle r="2" fill="white" cy="-3" />
+            <ellipse cy="14" rx="8" ry="4" fill="#f49e91" />
+          </g>
+        ))}
+        <path
+          d="M2 14Q11 24 19 14"
+          fill="none"
+          stroke="#46373d"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      </g>
+      <g transform="translate(325 86) rotate(19)">
+        <path
+          d="M0 -18C40 -30 23 13 5 26Q0 30 -5 26C-26 10-36-27 0-18"
+          fill={`url(#${id}berry)`}
+          stroke="#b64354"
+          strokeWidth="2"
+        />
+        <path
+          d="M-20-22L-5-21L0-32L6-21L19-23L9-13L1-17L-10-12Z"
+          fill="#458462"
+        />
+        <path
+          d="M-12-6v3m12-4v3m11-2v3m-17 8v3m12-3v3m-6 6v3"
+          stroke="#fff1ba"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      </g>
+      <Dots
+        points={[
+          [49, 56, 10],
+          [96, 20, 4],
+          [144, 62, 8],
+          [299, 20, 5],
+          [363, 42, 10],
+          [312, 140, 10],
+          [27, 140, 4],
+        ]}
+      />
+    </svg>
+  );
+}
+
+export function SpaceScene() {
+  const id = useId();
+  return (
+    <svg className="arc-art" aria-hidden="true" viewBox="0 0 400 188">
+      <Palette id={id} />
+      <Dots
+        points={[
+          [25, 84, 4],
+          [65, 140, 10],
+          [114, 28, 7],
+          [128, 106, 4],
+          [181, 33, 11],
+          [304, 96, 9],
+          [364, 49, 3],
+          [264, 158, 7],
+          [311, 148, 3],
+          [378, 116, 12],
+          [279, 26, 4],
+          [32, 25, 8],
+        ]}
+      />
+      <g transform="translate(81 72) rotate(-21)">
+        <circle r="30" fill={`url(#${id}gold)`} />
+        <ellipse rx="48" ry="9" stroke="#f4a886" fill="none" strokeWidth="6" />
+        <path d="M-26 0A26 26 0 0 1 26 0" fill="#ffda86" />
+      </g>
+      <path d="M181 188Q275 131 400 153V188Z" fill="#b8a8dd" />
+      <g transform="translate(206 89) rotate(39)">
+        <path d="M-17 52Q-21 84 0 105Q23 72 17 53" fill={`url(#${id}gold)`} />
+        <path
+          d="M0-6Q-64-16-60 71L0 41L60 71Q64-16 0-6"
+          fill={`url(#${id}berry)`}
+          stroke="#bb4262"
+          strokeWidth="2"
+        />
+        <path
+          d="M-27 54Q-58-22 0-85Q58-22 27 54Z"
+          fill={`url(#${id}cream)`}
+          stroke="#e39191"
+          strokeWidth="2"
+        />
+        <path d="M-25-44Q-18-67 0-85Q18-67 25-44Z" fill={`url(#${id}berry)`} />
+        <rect x="-27" y="46" width="54" height="12" rx="5" fill="#e45872" />
+        <circle r="27" fill="#665794" stroke="#fab069" strokeWidth="5" />
+        <g transform="translate(0 2) scale(.26)">
+          <Head id={id} />
+        </g>
+      </g>
+      <Star weight="fill" x="307" y="33" size="36" color="#ffdf84" />
     </svg>
   );
 }

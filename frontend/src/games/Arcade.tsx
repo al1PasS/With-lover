@@ -21,13 +21,58 @@ import {
   type Game,
   type Hall,
   type Solo,
+  type ActionGame,
   type PairGame as Kind,
 } from "./rules";
 import Letters from "./Letters";
 import SoloGame from "./SoloGame";
-import { MailScene, BearScene, StarsScene, PaintScene, SongScene } from "./Art";
+import ActionStage from "./ActionStage";
+import {
+  MailScene,
+  BearScene,
+  StarsScene,
+  PaintScene,
+  SongScene,
+  CardScene,
+  SnakeScene,
+  SpaceScene,
+} from "./Art";
 import PairGame from "./PairGame";
 import "./arcade.css";
+import "./challenges.css";
+
+const tabs: Record<Game, string> = {
+  letters: "来信",
+  draw: "猜画",
+  hum: "猜歌",
+  memory: "翻牌",
+  duel: "猜拳",
+  snake: "贪吃蛇",
+  space: "星球保卫战",
+  highlow: "猜大小",
+  blackjack: "二十一点",
+};
+
+const challenges = {
+  memory: [
+    StarsScene,
+    "记住星星的位置，找齐八对图案。",
+    "记忆挑战 · 18 次机会",
+  ],
+  duel: [BearScene, "每种手势两张牌，猜猜小熊还剩什么。", "策略对战 · 6 回合"],
+  snake: [
+    SnakeScene,
+    "带小蛇吃草莓，当心围栏和自己的尾巴。",
+    "方向挑战 · 12 颗草莓",
+  ],
+  space: [SpaceScene, "驾驶小熊飞船，击碎飞来的陨石。", "太空射击 · 3 波陨石"],
+  highlow: [CardScene, "下一张是大是小？猜猜看。", "扑克牌 · 10 回合"],
+  blackjack: [
+    () => <CardScene blackjack />,
+    "和小熊比点数，谁更接近 21 点？",
+    "扑克牌 · 3 回合",
+  ],
+} as const;
 
 function useHall(user: string, game?: Game) {
   const [hall, update] = useState<Hall>();
@@ -90,13 +135,13 @@ function Board({
       </h2>
       {onChange && (
         <div className="arc-tabs" role="group" aria-label="选择排行榜">
-          {games.map((g, i) => (
+          {games.map((g) => (
             <button
               key={g}
               aria-pressed={game === g}
               onClick={() => onChange(g)}
             >
-              {["来信", "猜画", "猜歌", "翻牌", "猜拳"][i]}
+              {tabs[g]}
             </button>
           ))}
         </div>
@@ -140,26 +185,19 @@ function Board({
   );
 }
 
-function Challenge({ game, hall }: { game: Solo; hall: Hall }) {
+function Challenge({ game, hall }: { game: Solo | ActionGame; hall: Hall }) {
+  const [Scene, description, detail] = challenges[game];
   const best = hall.standings.find((s) => s.game === game && s.mine)?.best;
   return (
     <Link className={"arc-challenge arc-" + game} to={"/play/" + game}>
-      <div>{game === "memory" ? <StarsScene /> : <BearScene />}</div>
+      <div>
+        <Scene />
+      </div>
       <section>
         <h2>{titles[game]}</h2>
-        <p>
-          {game === "memory"
-            ? "记住星星的位置，找齐八对图案。"
-            : "每种手势两张牌，猜猜小熊还剩什么。"}
-        </p>
+        <p>{description}</p>
         <div>
-          <small>
-            {best == null
-              ? game === "memory"
-                ? "记忆挑战 · 18 次机会"
-                : "策略对战 · 6 回合"
-              : "我的最高分　" + best}
-          </small>
+          <small>{best == null ? detail : "我的最高分　" + best}</small>
           <span>
             <Play weight="fill" />
             开玩
@@ -254,6 +292,10 @@ function Lobby({ hall }: { hall: Hall }) {
       <div className="arc-shelf">
         <PairCard game="draw" hall={hall} />
         <PairCard game="hum" hall={hall} />
+        <Challenge game="snake" hall={hall} />
+        <Challenge game="space" hall={hall} />
+        <Challenge game="highlow" hall={hall} />
+        <Challenge game="blackjack" hall={hall} />
         <Challenge game="memory" hall={hall} />
         <Challenge game="duel" hall={hall} />
         <div id="scoreboard">
@@ -321,6 +363,8 @@ function Games({ user, game }: { user: string; game?: Game }) {
                 receive={receive}
                 reload={reload}
               />
+            ) : game === "snake" || game === "space" ? (
+              <ActionStage key={game} user={user} game={game} reload={reload} />
             ) : (
               <SoloGame user={user} game={game} reload={reload} key={game} />
             )}
