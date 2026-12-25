@@ -52,6 +52,17 @@ class GameServiceTest {
         assertEquals(100, finalTurn.score());
     }
 
+    @Test void campRequiresValidCostsAndCompleteNights() {
+        var id = new UUID(0, 0x1234);
+        String won = "0248205810281008061823280078";
+        String lost = "22282228";
+        assertEquals(120, ActionReplay.score("camp", id, won));
+        assertEquals(120, ActionReplay.score("camp", new UUID(0, 12), "0028402850183018026800182278"));
+        assertEquals(10, ActionReplay.score("camp", id, lost));
+        for (String invalid : new String[]{"8", "0000", "2228", "9998", "3008", "4008", "02480248", lost + "0", won + "8"})
+            assertThrows(ResponseStatusException.class, () -> ActionReplay.score("camp", id, invalid));
+    }
+
     @Test void actionGamesRequireExactTerminalStep() {
         var id = new UUID(0,0x1234);
         assertEquals(10, ActionReplay.score("snake",id,"0".repeat(10)));

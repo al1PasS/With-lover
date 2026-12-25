@@ -18,7 +18,10 @@ class GameController {
 
     private final ChallengeService challenges;
 
-    GameController(GameService games, AccountRepository accounts, ChallengeService challenges) {
+    private final ExplorationService exploration;
+
+    GameController(GameService games, AccountRepository accounts, ChallengeService challenges, ExplorationService exploration) {
+        this.exploration = exploration;
         this.challenges = challenges;
         this.games = games;
         this.accounts = accounts;
@@ -41,6 +44,18 @@ class GameController {
         return privateResponse(games.hall(player(auth)));
     }
 
+    @GetMapping("/camp/checkpoint")
+    ResponseEntity<ExplorationService.Checkpoint> checkpoint(Authentication auth) {
+        var saved = exploration.read(player(auth));
+        return saved == null ? ResponseEntity.noContent().header("Cache-Control", "private, no-store").build() : privateResponse(saved);
+    }
+
+    @PutMapping("/camp/checkpoint")
+    ResponseEntity<ExplorationService.Checkpoint> saveCheckpoint(Authentication auth,
+            @Valid @RequestBody ExplorationService.Checkpoint body) {
+        return privateResponse(exploration.save(player(auth), body));
+    }
+
     @PostMapping("/letters")
     ResponseEntity<GameService.Hall> send(Authentication auth, @Valid @RequestBody Letter letter) {
         return privateResponse(games.send(player(auth), letter));
@@ -51,7 +66,7 @@ class GameController {
         return privateResponse(games.play(player(auth), game, move));
     }
 
-    record Replay(@NotNull UUID id, @NotNull @Size(min=1, max=1200) @Pattern(regexp="[0-3]+") String inputs) {}
+    record Replay(@NotNull UUID id, @NotNull @Size(min=1, max=1200) @Pattern(regexp="[0-8]+") String inputs) {}
 
     @PostMapping("/{game}/replay")
     ResponseEntity<GameService.Result> finish(Authentication auth, @PathVariable String game, @Valid @RequestBody Replay replay) {

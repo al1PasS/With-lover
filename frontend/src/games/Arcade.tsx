@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,6 +10,7 @@ import {
   Users,
   Trophy,
   BowlFood,
+  BookOpen,
   Play,
   ArrowClockwise,
 } from "@phosphor-icons/react";
@@ -40,6 +41,9 @@ import {
 import PairGame from "./PairGame";
 import "./arcade.css";
 import "./challenges.css";
+import CampGame from "./CampGame";
+import scene from "./camp.webp";
+import "./camp.css";
 
 const tabs: Record<Game, string> = {
   letters: "来信",
@@ -47,6 +51,7 @@ const tabs: Record<Game, string> = {
   hum: "猜歌",
   memory: "翻牌",
   duel: "猜拳",
+  camp: "松湖七夜",
   snake: "贪吃蛇",
   space: "星球保卫战",
   highlow: "猜大小",
@@ -289,6 +294,24 @@ function Lobby({ hall }: { hall: Hall }) {
           </span>
         </div>
       </Link>
+      <section className="camp-feature">
+        <Link to="/play/camp">
+          <img src={scene} alt="" />
+          <div>
+            <h2>松湖七夜</h2>
+            <p>自由探索松湖，击败守卫，找回四枚灯芯。</p>
+            <strong>
+              <Play weight="fill" />
+              进入大世界
+            </strong>
+          </div>
+        </Link>
+        <Link to="/play/camp?guide=1">
+          <BookOpen weight="duotone" />
+          饥困荒野手游攻略
+          <CaretRight />
+        </Link>
+      </section>
       <div className="arc-shelf">
         <PairCard game="draw" hall={hall} />
         <PairCard game="hum" hall={hall} />
@@ -329,6 +352,11 @@ function Lobby({ hall }: { hall: Hall }) {
 
 function Games({ user, game }: { user: string; game?: Game }) {
   const { hall, error, reload, receive } = useHall(user, game);
+  const [params] = useSearchParams();
+  const exploring =
+    game === "camp" &&
+    params.get("guide") !== "1" &&
+    params.get("mode") !== "challenge";
   return (
     <>
       {error && (
@@ -345,7 +373,7 @@ function Games({ user, game }: { user: string; game?: Game }) {
       ) : !game ? (
         <Lobby hall={hall} />
       ) : (
-        <div className="arc-room">
+        <div className={exploring ? "arc-room arc-exploring" : "arc-room"}>
           <div className={"arc-stage arc-" + game}>
             {game === "letters" ? (
               <Letters
@@ -363,18 +391,22 @@ function Games({ user, game }: { user: string; game?: Game }) {
                 receive={receive}
                 reload={reload}
               />
+            ) : game === "camp" ? (
+              <CampGame user={user} reload={reload} />
             ) : game === "snake" || game === "space" ? (
               <ActionStage key={game} user={user} game={game} reload={reload} />
             ) : (
               <SoloGame user={user} game={game} reload={reload} key={game} />
             )}
           </div>
-          <Board hall={hall} game={game} />
+          {!exploring && <Board hall={hall} game={game} />}
         </div>
       )}
       {demo && (
         <p className="arc-demo">
-          演示成绩只保存在当前浏览器。
+          {exploring
+            ? "演示存档仅保存在当前浏览器，大世界不参与七夜挑战排名。"
+            : "演示成绩只保存在当前浏览器。"}
           {game === "letters" && "退出后用另一个示例昵称登录即可回信。"}
           {(game === "draw" || game === "hum") &&
             "题目也会存在本机，请用示例内容。退出后换一个示例账号登录即可猜题。"}

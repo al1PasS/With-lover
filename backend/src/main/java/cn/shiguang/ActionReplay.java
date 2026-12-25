@@ -25,6 +25,7 @@ final class ActionReplay {
         return switch (game) {
             case "snake" -> replay.snake(inputs);
             case "space" -> replay.space(inputs);
+            case "camp" -> CampReplay.score(id, inputs);
             default -> throw invalid();
         };
     }

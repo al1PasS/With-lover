@@ -223,7 +223,11 @@ export async function play(
   return next;
 }
 
-function recordDemoScore(user: string, game: Solo | ActionGame, score: number) {
+function recordDemoScore(
+  user: string,
+  game: Solo | ActionGame | "camp",
+  score: number,
+) {
   const data = read();
   add(data, demoIdentity(user), game, score);
   localStorage.setItem(key, JSON.stringify(data));
@@ -239,7 +243,7 @@ function recordDemoScore(user: string, game: Solo | ActionGame, score: number) {
 
 export async function finishAction(
   user: string,
-  game: ActionGame,
+  game: ActionGame | "camp",
   replay: Replay,
   score: number,
 ) {

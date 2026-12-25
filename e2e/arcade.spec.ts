@@ -371,3 +371,176 @@ test("blackjack reveals the hidden card only on resolution, and totals three han
     `本局 ${points.reduce((sum, n) => sum + Number(n), 0)} 分`,
   );
 });
+
+test("camp and the mobile game guide keep separate state until leaving", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await login(page, "activity-one");
+  await page.getByRole("link", { name: "饥困荒野手游攻略" }).click();
+  await expect(page).toHaveURL(/\/play\/camp\?guide=1$/);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await expect(page.locator(".home-missing")).toHaveText(
+    "还差 浮木桩 × 3、石果 × 5、藤壶 × 3",
+  );
+  await button("增加浮木桩").click();
+  await button("13 → 14").click();
+  await expect(page.locator(".home-missing")).toContainText("石晶粉");
+  await button("12 → 13").click();
+  await expect(page.locator(".home-missing")).toContainText("浮木桩 × 2");
+  await button("生存挑战").click();
+  const mine = page.getByRole("button", { name: /采石/ });
+  await mine.click();
+  await button("饥困荒野手游攻略").click();
+  for (const [name, count] of [
+    ["浮木桩", 2],
+    ["石果", 5],
+    ["藤壶", 3],
+  ] as const) {
+    for (let n = 0; n < count; n++) await button("增加" + name).click();
+    await expect(button("增加" + name)).toBeDisabled();
+  }
+  await expect(page.locator(".home-missing")).toContainText("材料已齐");
+  await fits(page);
+  await page.screenshot({ path: info.outputPath("camp-guide.png") });
+  await button("生存挑战").click();
+  await expect(page.locator(".camp-turn")).toContainText("剩余行动 2 / 3");
+  await expect(button("过夜")).toBeDisabled();
+  await fits(page);
+  await page.screenshot({ path: info.outputPath("camp-night.png") });
+  for (let i = 0; i < 2; i++) {
+    if (i) await mine.click();
+    await mine.click();
+    await mine.click();
+    await button("过夜").click();
+  }
+  await expect(page.locator(".camp-end")).toContainText("本局 10 分");
+  await expect(
+    page
+      .locator(".arc-rank")
+      .filter({ hasText: "我 · " })
+      .locator(":scope > span"),
+  ).toHaveText("10");
+  await button("再来一局").click();
+  await expect(page.locator(".camp-turn")).toContainText("剩余行动 3 / 3");
+  await page.reload();
+  await button("饥困荒野手游攻略").click();
+  await expect(page.locator(".home-missing")).toContainText("浮木桩 × 3");
+});
+
+test("camp survives the blizzard and ranks the finished run after reload", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await login(page, "activity-two");
+  await page.getByRole("link", { name: /松湖七夜/ }).click();
+  await page.getByRole("button", { name: "生存挑战" }).click();
+  const play = async (name: string) =>
+    page
+      .locator(".camp-controls")
+      .getByRole("button", { name: new RegExp("^" + name) })
+      .click();
+  // This route survives all weather rotations, with a possible one-point health loss on day two.
+  for (const plan of [
+    "砍柴 采石 石斧",
+    "砍柴 捕鱼 捕鱼",
+    "砍柴 采石 捕鱼",
+    "砍柴 捕鱼 捕鱼",
+    "砍柴 捕鱼 采石",
+    "砍柴 捕鱼 捕鱼",
+    "砍柴 捕鱼 捕鱼",
+  ]) {
+    for (const action of plan.split(" ")) await play(action);
+    await play("过夜");
+  }
+  await expect(page.locator(".camp-end")).toContainText("守住了营地");
+  await expect(page.getByRole("button", { name: "再来一局" })).toBeEnabled();
+  const score = (await page.locator(".camp-end").innerText()).match(
+    /本局 (\d+) 分/,
+  )![1];
+  expect(["87", "90"]).toContain(score);
+  await page.reload();
+  await expect(
+    page
+      .locator(".arc-rank")
+      .filter({ hasText: "我 · " })
+      .locator(":scope > span"),
+  ).toHaveText(score);
+});
+
+test("camp world supports touch, keyboard, pausing, navigation and private checkpoints", async ({
+  page,
+}, info) => {
+  test.setTimeout(60000);
+  await login(page, "activity-one");
+  await page.getByRole("link", { name: /松湖七夜/ }).click();
+  const field = page.locator(".wild-field");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await expect(field).toBeVisible();
+  await fits(page);
+  const start = await field.getAttribute("data-position");
+  await button("互动 · 砍树").click();
+  await expect(page.locator(".wild-bar > span").first()).toHaveText("2");
+  const right = button("向右");
+  const cdp = await page.context().newCDPSession(page);
+  const r = (await right.boundingBox())!;
+  const a = (await button("攻击").boundingBox())!;
+  const touches = [
+    { id: 1, x: r.x + r.width / 2, y: r.y + r.height / 2 },
+    { id: 2, x: a.x + a.width / 2, y: a.y + a.height / 2 },
+  ];
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: touches,
+  });
+  await expect(right).toHaveAttribute("data-pressed", "true");
+  await expect(button("攻击")).toHaveAttribute("data-pressed", "true");
+  await expect(field).not.toHaveAttribute("data-position", start!);
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect(right).toHaveAttribute("data-pressed", "false");
+  await expect(button("攻击")).toHaveAttribute("data-pressed", "false");
+  await page.keyboard.press("b");
+  await expect(page.getByText("野外工坊")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("m");
+  await button("落枫谷").click();
+  await expect(page.locator(".wild-compass")).toContainText("落枫谷");
+  await page.keyboard.down("s");
+  await page.waitForTimeout(260);
+  await page.keyboard.press("p");
+  await page.keyboard.up("s");
+  await expect(page.getByText("探险暂停")).toBeVisible();
+  const position = await field.getAttribute("data-position");
+  await page.keyboard.press("ArrowUp");
+  await expect(field).toHaveAttribute("data-position", position!);
+  await button("保存进度").click();
+  await expect(button("已保存进度")).toBeVisible();
+  await page.reload();
+  await expect(field).toHaveAttribute("data-position", position!);
+  await expect(page.locator(".wild-bar > span").first()).toHaveText("2");
+  if (real)
+    expect(
+      await page.evaluate(() =>
+        Object.keys(localStorage).some((k) =>
+          k.startsWith("shiguang:camp-world:"),
+        ),
+      ),
+    ).toBe(false);
+  await button("全屏游玩").click();
+  await page.setViewportSize({ width: 812, height: 375 });
+  await fits(page);
+  await expect(button("攻击")).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("world-landscape.png") });
+  await button("退出全屏").click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await button("饥困荒野手游攻略").click();
+  await expect(field).toBeHidden();
+  await page.keyboard.press("ArrowUp");
+  await button("大世界").click();
+  await expect(field).toHaveAttribute("data-position", position!);
+});

@@ -33,7 +33,7 @@ class GameService {
             SELECT g.game, a.nickname, a.id = ? mine, max(r.score) best, count(r.score) plays,
                    (array_agg(r.score ORDER BY r.updated_at DESC, r.id))[1] latest
             FROM accounts a CROSS JOIN (VALUES ('letters'), ('memory'), ('duel'), ('draw'), ('hum'),
-                ('snake'), ('space'), ('highlow'), ('blackjack')) AS g(game)
+                ('snake'), ('space'), ('camp'), ('highlow'), ('blackjack')) AS g(game)
             LEFT JOIN game_runs r ON r.player = a.id AND r.game = g.game AND r.score IS NOT NULL
             GROUP BY g.game, a.id ORDER BY g.game, best DESC NULLS LAST, a.id
             """, (rs, i) -> new Standing(rs.getString("game"), rs.getString("nickname"), rs.getBoolean("mine"),
@@ -155,6 +155,7 @@ class GameService {
             case "blackjack" -> "二十一点";
             case "snake" -> "贪吃蛇";
             case "space" -> "星球保卫战";
+            case "camp" -> "松湖七夜";
             default -> throw invalid();
         };
         activities.record("games", game, "completed", title, "完成一局，得了 " + score + " 分", "/play/" + game);

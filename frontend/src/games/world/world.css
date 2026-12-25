@@ -1,0 +1,495 @@
+.arc-room.arc-exploring {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wild-loading {
+  padding: 65px 20px;
+  text-align: center;
+  color: var(--muted);
+}
+.wild {
+  --forest: #243e36;
+  --sun: #ffe6a1;
+  --veil: #142d29db;
+  position: relative;
+  background: var(--forest);
+  color: white;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  isolation: isolate;
+}
+.wild-wide {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.wild-view {
+  position: relative;
+  height: clamp(400px, 60vh, 660px);
+  overflow: hidden;
+  touch-action: none;
+  container-type: inline-size;
+}
+.wild-wide .wild-view {
+  flex: 1;
+  min-height: 0;
+}
+.wild-field {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.wild-top,
+.wild-life,
+.wild-compass,
+.wild-bar,
+.wild-bar span,
+.wild-life span,
+.wild-compass span,
+.wild-recipe,
+.wild-pins {
+  display: flex;
+  align-items: center;
+}
+.wild-top,
+.wild-compass {
+  position: absolute;
+  inset: 14px 16px auto;
+  gap: 7px;
+}
+.wild-top button,
+.wild-life,
+.wild-compass span,
+.wild-info {
+  background: var(--veil);
+  color: #fffbe9;
+  border: 1px solid #fff8ca46;
+  box-shadow: 0 2px 4px #0f30271a;
+  border-radius: 12px;
+}
+.wild-life {
+  margin-right: auto;
+  gap: 16px;
+  padding: 0 14px;
+  height: 44px;
+  font-weight: 600;
+}
+.wild-life span,
+.wild-compass span,
+.wild-bar span {
+  gap: 5px;
+}
+.wild-life svg {
+  color: #ff9481;
+  font-size: 20px;
+}
+.wild-life span:nth-child(2) svg,
+.wild-compass svg,
+.wild-bar svg {
+  color: var(--sun);
+}
+.wild-life span:nth-child(3) svg {
+  color: #8bedd9;
+}
+.wild-top button {
+  width: 44px;
+  font-size: 22px;
+}
+.wild-compass {
+  top: 65px;
+  font-size: 13px;
+  gap: 6px;
+  pointer-events: none;
+}
+.wild-compass span {
+  border-radius: 9px;
+  padding: 6px 10px;
+}
+.wild-compass svg {
+  font-size: 16px;
+}
+.wild-info {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  line-height: 1.6;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 7px 14px;
+  width: max-content;
+  max-width: 50%;
+}
+.wild-dpad,
+.wild-actions {
+  position: absolute;
+  bottom: 21px;
+  touch-action: none;
+}
+.wild-dpad {
+  left: 24px;
+  display: grid;
+  grid-template-columns: repeat(3, 50px);
+  grid-template-rows: repeat(3, 50px);
+  gap: 2px;
+}
+.wild-dpad::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 100%;
+  background: #103c3130;
+  border: 2px solid #f7f1c470;
+  z-index: -1;
+}
+.wild-dpad > svg {
+  grid-area: 2/2;
+  place-self: center;
+  font-size: 32px;
+  color: #fffbcd;
+  filter: drop-shadow(0 1px 2px #233e26);
+}
+.wild-up {
+  grid-area: 1/2;
+}
+.wild-down {
+  grid-area: 3/2;
+}
+.wild-left {
+  grid-area: 2/1;
+}
+.wild-right {
+  grid-area: 2/3;
+}
+.wild-dpad button,
+.wild-actions button {
+  background: linear-gradient(#27483ada, #16352bec);
+  color: #fff7d8;
+  border-radius: 16px;
+  font-size: 25px;
+  touch-action: none;
+  border: 1.5px solid #fff7cebd;
+  box-shadow:
+    0 3px 0 #172e29ad,
+    0 4px 10px #14332835;
+}
+.wild-dpad button[data-pressed="true"],
+.wild-actions button[data-pressed="true"],
+.wild-actions button:active {
+  background: #ffe79a;
+  color: #493425;
+  transform: translateY(2px);
+}
+.wild-actions {
+  right: 22px;
+  width: 166px;
+  height: 147px;
+}
+.wild-actions button {
+  position: absolute;
+  flex-direction: column;
+  border-radius: 50%;
+  font-size: 13px;
+  gap: 2px;
+  font-weight: 650;
+}
+.wild-actions svg {
+  font-size: 23px;
+}
+.wild-actions .wild-attack {
+  width: 68px;
+  height: 68px;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(#bd6b4c, #8a392a);
+  border-color: #ffe4ad;
+}
+.wild-actions .wild-use {
+  width: 73px;
+  height: 73px;
+  top: 0;
+  right: 19px;
+  background: linear-gradient(#ffea9e, #ffbd5a);
+  color: #52311c;
+  border: 2px solid #fff7ce;
+}
+.wild-actions .wild-dash {
+  bottom: 7px;
+  left: 8px;
+  width: 61px;
+  height: 61px;
+}
+.wild-bar {
+  min-height: 58px;
+  justify-content: center;
+  gap: 18px;
+  flex: none;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.wild-bar button {
+  background: #ffffff12;
+  border-radius: 10px;
+  padding: 0 15px;
+  touch-action: manipulation;
+}
+.wild-bar svg {
+  font-size: 20px;
+}
+.wild button:focus-visible {
+  outline: 3px solid #f9b648;
+  outline-offset: 1px;
+}
+.wild-instructions {
+  font-size: 14px;
+  line-height: 1.8;
+  padding: 15px 22px;
+  color: var(--text);
+}
+.wild-instructions b {
+  margin-right: 6px;
+  color: var(--pine);
+}
+.wild-instructions p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.wild-cover {
+  position: absolute;
+  inset: 0;
+  background: #10272094;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.wild-panel {
+  position: relative;
+  width: min(100%, 420px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--text);
+  background: var(--surface);
+  padding: 21px 22px;
+  box-shadow: 0 15px 70px #132d305e;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.wild-panel h2 {
+  padding-right: 30px;
+}
+.wild-panel p {
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 9px 0;
+  color: var(--muted);
+}
+.wild-panel .primary,
+.wild-save {
+  width: 100%;
+  margin-top: 9px;
+}
+.wild-save,
+.wild-pins button,
+.wild-recipe button {
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--pine);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 0 10px;
+}
+.wild-close {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 44px;
+  font-size: 20px;
+}
+.wild-pins {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin: 8px 0;
+}
+.wild-pins [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--soft);
+}
+.wild-map {
+  display: block;
+  margin: auto;
+  width: min(100%, 38vh);
+  border-radius: 10px;
+}
+.wild-recipe {
+  padding: 8px 0;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px dashed var(--line);
+  font-size: 14px;
+}
+.wild-recipe p {
+  margin: 0;
+  font-size: 12px;
+}
+.wild-recipe button {
+  flex-shrink: 0;
+}
+@media (max-width: 800px) {
+  .wild-view {
+    height: clamp(394px, 58svh, 540px);
+  }
+  .wild-instructions {
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+  .wild-instructions p {
+    font-size: 12px;
+  }
+}
+@container (max-width:700px) {
+  .wild-top,
+  .wild-compass {
+    inset: 8px 8px auto;
+    gap: 4px;
+  }
+  .wild-life {
+    gap: 8px;
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .wild-life span {
+    gap: 3px;
+  }
+  .wild-life svg,
+  .wild-compass svg {
+    font-size: 15px;
+  }
+  .wild-compass {
+    top: 57px;
+    font-size: 12px;
+  }
+  .wild-compass span {
+    padding: 4px 6px;
+  }
+  .wild-dpad {
+    left: 10px;
+    bottom: 12px;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 44px);
+    gap: 0;
+  }
+  .wild-dpad button {
+    border-radius: 14px;
+    font-size: 20px;
+  }
+  .wild-actions {
+    right: 10px;
+    bottom: 12px;
+    height: 127px;
+    width: 130px;
+  }
+  .wild-actions .wild-use {
+    width: 62px;
+    height: 62px;
+    right: 15px;
+  }
+  .wild-actions .wild-dash {
+    width: 54px;
+    height: 54px;
+    left: 0;
+  }
+  .wild-actions .wild-attack {
+    width: 60px;
+    height: 60px;
+  }
+  .wild-actions button {
+    font-size: 12px;
+  }
+  .wild-actions svg {
+    font-size: 19px;
+  }
+  .wild-info {
+    bottom: 151px;
+    max-width: 95%;
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+}
+@media (max-width: 670px) {
+  .wild-bar {
+    gap: 6px;
+    padding: 5px 7px;
+    font-size: 12px;
+    justify-content: space-evenly;
+  }
+  .wild-bar button {
+    padding: 0 8px;
+    gap: 3px;
+  }
+  .wild-bar svg {
+    font-size: 17px;
+  }
+  .wild-bar span {
+    gap: 2px;
+  }
+  .wild-panel {
+    padding: 17px 14px;
+  }
+  .arc-camp .camp-switch button {
+    white-space: nowrap;
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+@media (max-width: 420px) {
+  .arc-camp .camp-switch svg {
+    display: none;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .wild-wide .wild-dpad,
+  .wild-wide .wild-actions {
+    bottom: 11px;
+  }
+  .wild-wide .wild-info {
+    bottom: 12px;
+    max-width: 39%;
+    font-size: 12px;
+  }
+  .wild-wide .wild-compass {
+    top: 10px;
+    justify-content: center;
+    left: 22%;
+    right: 18%;
+  }
+  .wild-wide .wild-compass span:first-child {
+    display: none;
+  }
+  .wild-wide .wild-top {
+    top: 6px;
+  }
+  .wild-wide .wild-life {
+    font-size: 12px;
+    gap: 5px;
+    padding: 0 8px;
+  }
+  .wild-wide .wild-bar {
+    min-height: 48px;
+    padding: 2px 4px;
+  }
+}

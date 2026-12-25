@@ -47,6 +47,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/camp/checkpoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 当前成员的松湖大世界存档 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 当前存档 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CampCheckpoint"];
+                    };
+                };
+                /** @description 尚未保存 */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 需要登录 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** @description 手动保存本人探索进度。首次使用 revision 0，不影响挑战积分。 */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CampCheckpoint"];
+                };
+            };
+            responses: {
+                /** @description 当前存档 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CampCheckpoint"];
+                    };
+                };
+                /** @description 存档格式错误 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 需要登录 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 需要 CSRF */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 存档已有更新 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/{game}/challenges": {
         parameters: {
             query?: never;
@@ -448,13 +550,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 按本局 ID 和逐帧操作复算完整对局。相同 ID 重试只计一次。 */
+        /** @description 按本局 ID 和操作序列复算完整对局。相同 ID 重试只计一次。 */
         post: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    game: "snake" | "space";
+                    game: "snake" | "space" | "camp";
                 };
                 cookie?: never;
             };
@@ -4238,7 +4340,7 @@ export interface components {
             challenges: components["schemas"]["ChallengeView"][];
             standings: {
                 /** @enum {string} */
-                game: "letters" | "memory" | "duel" | "draw" | "hum" | "snake" | "space" | "highlow" | "blackjack";
+                game: "letters" | "memory" | "duel" | "draw" | "hum" | "snake" | "space" | "highlow" | "blackjack" | "camp";
                 name: string;
                 mine: boolean;
                 best: number | null;
@@ -4266,10 +4368,30 @@ export interface components {
             turn: number;
             choice: number;
         };
+        CampCheckpoint: {
+            revision: number;
+            state: {
+                /** @enum {integer} */
+                version: 1;
+                x: number;
+                y: number;
+                /** @description 游戏内经过的毫秒数 */
+                elapsed: number;
+                health: number;
+                hunger: number;
+                wood: number;
+                stone: number;
+                food: number;
+                equipment: number;
+                lights: number;
+                harvested: number[];
+                defeated: number[];
+            };
+        };
         GameReplay: {
             /** Format: uuid */
             id: string;
-            /** @description 贪吃蛇按右下左上编码为 0 至 3，星球保卫战按停左右编码为 0 至 2。 */
+            /** @description 贪吃蛇按右下左上编码为 0 至 3，星球保卫战按停左右编码为 0 至 2，松湖七夜按砍柴、捕鱼、采石、煮汤、石斧、渔网、石炉、信号塔、过夜编码为 0 至 8（最多 28 步）。 */
             inputs: string;
         };
         BlackjackHand: {

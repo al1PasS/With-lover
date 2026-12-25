@@ -97,6 +97,46 @@ class GameIntegrationTest {
         assertEquals(1, db.queryForObject("SELECT count(*) FROM activity_events WHERE module = 'games'", Integer.class));
     }
 
+    @Test void campSavesArePrivateBoundedAndRevisionChecked() throws Exception {
+        String path = BASE + "/camp/checkpoint";
+        String data = """
+            {"revision":0,"state":{"version":1,"x":2340,"y":1730,"elapsed":11000,"health":85,
+            "hunger":68,"wood":4,"stone":3,"food":2,"equipment":0,"lights":1,"harvested":[2,8],"defeated":[0]}}
+            """;
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).with(one)).andExpect(status().isNoContent());
+        mvc.perform(put(path).with(one).contentType("application/json").content(data)).andExpect(status().isForbidden());
+        mvc.perform(put(path).with(one).with(csrf()).contentType("application/json").content(data.replace("2340","9999")))
+            .andExpect(status().isBadRequest());
+        mvc.perform(put(path).with(one).with(csrf()).contentType("application/json").content(data))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(put(path).with(one).with(csrf()).contentType("application/json").content(data))
+            .andExpect(status().isConflict());
+        mvc.perform(get(path).with(two)).andExpect(status().isNoContent());
+        mvc.perform(get(path).with(one)).andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control","private, no-store"))
+            .andExpect(jsonPath("$.state.harvested[1]").value(8));
+        String next = data.replace("revision\":0","revision\":1").replace("2340","2260");
+        mvc.perform(put(path).with(one).with(csrf()).contentType("application/json").content(next))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
+        mvc.perform(put(path).with(one).with(csrf()).contentType("application/json").content(next))
+            .andExpect(status().isConflict());
+        assertEquals(2, db.queryForObject("SELECT count(*) FROM activity_events WHERE target_id='camp-world'", Integer.class));
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM game_runs WHERE game='camp'", Integer.class));
+    }
+
+    @Test void campResultAndActivityAreRecordedOnce() throws Exception {
+        String path = BASE + "/camp/replay";
+        String body = json.writeValueAsString(Map.of("id",new UUID(0,0x1234),"inputs","0248205810281008061823280078","score",0));
+        for (int i=0;i<2;i++) {
+            mvc.perform(post(path).with(one).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.score").value(120));
+        }
+        mvc.perform(get(BASE).with(two)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.standings[?(@.game == 'camp' && @.mine == false)].plays").value(org.hamcrest.Matchers.contains(1)));
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM activity_events WHERE module='games'", Integer.class));
+    }
+
     @Test void actionScoresAreReplayedOnceAndBoundToThePlayer() throws Exception {
         String path = BASE + "/snake/replay";
         var id = new UUID(0,0x1234);
