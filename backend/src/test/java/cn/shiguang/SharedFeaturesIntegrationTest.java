@@ -7,7 +7,9 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -371,6 +373,39 @@ class SharedFeaturesIntegrationTest {
         mvc.perform(get(image).with(two)).andExpect(content().bytes(original));
         mvc.perform(get(path).with(two)).andExpect(status().isOk()).andExpect(jsonPath("$.photos[0].width").value(400))
             .andExpect(jsonPath("$.photos[0].height").value(1600));
+    }
+
+    @Test @Transactional void refreshesBothCachedWebpPreviewsWithoutChangingOriginalsOrPngCaches() throws Exception {
+        String album = "legacy-webp-fixture";
+        db.update("INSERT INTO album_collections(id,title,category,album_date) VALUES(?,?,'event','2026-12-12')", album, "旧相册");
+        byte[] original = new ClassPathResource("gradient.webp").getContentAsByteArray();
+        var png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB), "png", png);
+        byte[] cached = png.toByteArray();
+        for (String type : new String[]{"webp", "png"}) {
+            db.update("""
+                INSERT INTO album_photos(album_id,id,photo_date,mime_type,content,sort_order,
+                    thumbnail,thumbnail_mime_type,thumbnail_revision,large_thumbnail,large_thumbnail_mime_type)
+                VALUES(?,?,'2026-12-12',?,?,1,?,'image/png',2,?,'image/png')
+                """, album, type, "image/" + type, type.equals("webp") ? original : cached, cached, cached);
+        }
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V23__refresh_webp_album_previews.sql"))
+            .execute(db.getDataSource());
+
+        String path = "/api/v1/albums/" + album + "/photos/";
+        for (var variant : AlbumImages.AlbumPreview.values()) {
+            String large = Boolean.toString(variant == AlbumImages.AlbumPreview.LARGE);
+            var preview = mvc.perform(get(path + "webp").with(one).param("thumbnail", "true").param("large", large))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+            assertEquals(variant.maxSide, ImageIO.read(new java.io.ByteArrayInputStream(preview)).getWidth());
+            mvc.perform(get(path + "png").with(one).param("thumbnail", "true").param("large", large))
+                .andExpect(content().bytes(cached));
+        }
+        mvc.perform(get(path + "webp").with(two)).andExpect(content().bytes(original));
+        assertTrue(db.queryForObject("""
+            SELECT thumbnail IS NOT NULL AND large_thumbnail IS NOT NULL FROM album_photos
+            WHERE album_id=? AND id='webp'
+            """, Boolean.class, album));
     }
 
     private static byte[] linearRgbPng(BufferedImage source) throws Exception {
