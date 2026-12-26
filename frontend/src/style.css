@@ -793,7 +793,27 @@ footer {
 .timeline-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
+  gap: 16px 24px;
+}
+.timeline-grid .memory-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.timeline-grid .memory-copy {
+  display: flex;
+  flex-direction: column;
+  padding-block: 12px 8px;
+}
+.timeline-grid .text-title {
+  align-self: flex-start;
+  margin: 8px 0 5px;
+}
+.timeline-grid .memory-copy p {
+  min-height: 0;
+}
+.timeline-grid .card-bottom {
+  margin-top: auto;
+  padding-top: 6px;
 }
 .empty {
   min-height: 300px;
@@ -1025,9 +1045,11 @@ footer {
   margin-top: 16px;
 }
 .anniversary-grid .anniversary-paper {
-  padding: 14px 18px;
+  container-type: inline-size;
+  padding: 12px 16px;
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px 12px;
 }
 .anniv-head {
   display: flex;
@@ -1047,6 +1069,7 @@ footer {
 .anniversary-grid h2 {
   font-size: 16px;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .anniversary-grid p {
   font-size: 12px;
@@ -1054,7 +1077,7 @@ footer {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px 8px;
 }
 .anniv-tag {
   background: var(--soft);
@@ -1098,19 +1121,35 @@ footer {
   background: var(--soft);
 }
 .anniv-actions {
-  display: flex;
+  grid-column: 2;
+  grid-row: 1 / 4;
+  align-self: center;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
   gap: 6px;
-  justify-content: flex-end;
-  padding-top: 2px;
 }
 .anniv-actions button {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   border: 1px solid var(--line);
   border-radius: 8px;
   display: grid;
   place-items: center;
   color: var(--muted);
+}
+.anniv-actions svg {
+  width: 16px;
+  height: 16px;
+}
+@container (max-width: 430px) {
+  .anniv-actions {
+    grid-template-columns: repeat(2, auto);
+    gap: 8px;
+  }
+  .anniv-actions button {
+    width: 32px;
+    height: 32px;
+  }
 }
 .anniv-actions button:hover:not(:disabled) {
   background: var(--soft);
@@ -1914,7 +1953,6 @@ footer {
   }
   .timeline-grid {
     grid-template-columns: 1fr;
-    gap: 22px;
   }
   .timeline-grid .meta {
     font-size: 11px;
@@ -1923,10 +1961,7 @@ footer {
     font-size: 17px;
   }
   .timeline-grid .memory-copy {
-    padding: 19px;
-  }
-  .timeline-grid .memory-copy p {
-    font-size: 12px;
+    padding-inline: 15px;
   }
   .album-grid {
     grid-template-columns: 1fr;
@@ -2065,10 +2100,6 @@ footer {
   }
 }
 
-.next-lunar-date {
-  display: block;
-  margin-top: 8px;
-}
 @media (max-width: 767px) {
   .record-label .desktop-label {
     display: none;
