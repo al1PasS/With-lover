@@ -94,7 +94,9 @@ import { RecordsPage, VisitorGate, WishesPage } from "./LittleWorld";
 import {
   MAX_IMAGE_MB,
   PHOTO_ACCEPT,
+  isTransparentPhoto,
   photoDataUrl,
+  prepareMemoryPhoto,
   preparePhoto,
 } from "./imageUpload";
 type RecentMemory = components["schemas"]["RecentMemory"];
@@ -129,8 +131,22 @@ const demo = import.meta.env.VITE_DEMO !== "false";
 function LoadingBlock({ className = "" }: { className?: string }) {
   return <span className={`loading-block ${className}`} aria-hidden="true" />;
 }
+function isBlankMemoryImage(image: HTMLImageElement) {
+  const src = image.getAttribute("src") ?? "";
+  if (!/^(data:image\/(webp|png);base64,|\/api\/v1\/(public\/)?memories\/[^/]+\/thumbnail)/.test(src))
+    return false;
+  if (image.naturalWidth * image.naturalHeight > 1800 * 1800) return false;
+  try {
+    return isTransparentPhoto(image);
+  } catch {
+    // Keep the image visible if the browser cannot read canvas pixels.
+    return false;
+  }
+}
+
 function MemoryThumbnail({ src, title }: { src: string; title: string }) {
   const [attempt, setAttempt] = useState(0);
+  const [blank, setBlank] = useState(false);
   const [failed, setFailed] = useState(false);
   const exhausted = failed && attempt >= 2;
   useEffect(() => {
@@ -142,6 +158,8 @@ function MemoryThumbnail({ src, title }: { src: string; title: string }) {
     return () => window.clearTimeout(timer);
   }, [attempt, failed, exhausted]);
 
+  if (blank)
+    return <span className="no-photo">预览图完全透明，点开查看详情</span>;
   if (failed)
     return (
       <span className="no-photo" role="status">
@@ -154,7 +172,34 @@ function MemoryThumbnail({ src, title }: { src: string; title: string }) {
       alt={title}
       loading="lazy"
       decoding="async"
+      onLoad={(event) => setBlank(isBlankMemoryImage(event.currentTarget))}
       onError={() => setFailed(true)}
+    />
+  );
+}
+
+function MemoryDetailPhoto({
+  src,
+  title,
+  member,
+}: {
+  src: string;
+  title: string;
+  member: boolean;
+}) {
+  const [blank, setBlank] = useState(false);
+  if (blank)
+    return (
+      <p className="error" role="status">
+        这张配图完全透明。{member && "请在「编辑回忆」中移除它，再选择原照片。"}
+      </p>
+    );
+  return (
+    <img
+      className="detail-photo"
+      src={src}
+      alt={title}
+      onLoad={(event) => setBlank(isBlankMemoryImage(event.currentTarget))}
     />
   );
 }
@@ -310,6 +355,7 @@ export default function App() {
   const activityResourceKey = useRef("");
   const memorySelection = useRef(0);
   const [memoryImageBusy, setMemoryImageBusy] = useState(false);
+  const [memoryImageError, setMemoryImageError] = useState("");
   const placeSelection = useRef(0);
   const [placeImageBusy, setPlaceImageBusy] = useState(false);
   function cancelResource(resource: Resource, keepReady = false) {
@@ -690,6 +736,7 @@ export default function App() {
     ++memorySelection.current;
     setMemoryImageBusy(false);
     setEditing(m);
+    setMemoryImageError("");
     setImageData(m?.image || "");
     setFormError("");
     setModal(user ? "edit" : "login");
@@ -701,18 +748,16 @@ export default function App() {
     if (!file) return;
     const selection = ++memorySelection.current;
     setMemoryImageBusy(true);
+    setMemoryImageError("");
     setFormError("");
     try {
       const data = await photoDataUrl(
-        await preparePhoto(file, {
-          maxSide: demo ? 1000 : 1800,
-          preserveTransparency: true,
-        }),
+        await prepareMemoryPhoto(file, demo ? 1000 : 1800),
       );
       if (selection === memorySelection.current) setImageData(data);
     } catch (error) {
       if (selection === memorySelection.current)
-        setFormError((error as Error).message);
+        setMemoryImageError((error as Error).message);
     } finally {
       if (selection === memorySelection.current) setMemoryImageBusy(false);
     }
@@ -850,7 +895,7 @@ export default function App() {
   }
   async function saveMemory(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (memoryImageBusy) return;
+    if (memoryImageBusy || memoryImageError) return;
     setBusy(true);
     setFormError("");
     const f = new FormData(e.currentTarget);
@@ -2437,6 +2482,14 @@ export default function App() {
                       />
                     </label>
                   )}
+                  {memoryImageError && (
+                    <div className="error" role="alert">
+                      {memoryImageError}
+                      <button type="button" onClick={() => setMemoryImageError("")}>
+                        不配图
+                      </button>
+                    </div>
+                  )}
                   <small>支持 HEIC、HEIF、JPG、PNG、WebP，单张最多 {MAX_IMAGE_MB} MB</small>
                 </div>
                 <label>
@@ -2474,7 +2527,7 @@ export default function App() {
                     {formError}
                   </p>
                 )}
-                <button className="primary" disabled={busy || memoryImageBusy}>
+                <button className="primary" disabled={busy || memoryImageBusy || !!memoryImageError}>
                   {memoryImageBusy
                     ? "正在处理照片…"
                     : busy
@@ -2524,10 +2577,11 @@ export default function App() {
             {selected && !memoryLoading && (
               <>
                 {selected.image && (
-                  <img
-                    className="detail-photo"
+                  <MemoryDetailPhoto
+                    key={selected.id}
                     src={selected.image}
-                    alt={selected.title}
+                    title={selected.title}
+                    member={Boolean(user)}
                   />
                 )}
                 <div className="detail-body">

@@ -19,32 +19,51 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
   }).finally(() => URL.revokeObjectURL(url));
 }
 
-async function decodePhoto(file: File) {
+async function decodePhoto(file: File, useBitmap = true) {
+  if (useBitmap && typeof createImageBitmap === "function") {
+    try {
+      return await createImageBitmap(file, { imageOrientation: "from-image" });
+    } catch {
+      // Fall through to the browser's image element decoder.
+    }
+  }
   try {
-    return await createImageBitmap(file, { imageOrientation: "from-image" });
+    return await loadImage(file);
   } catch {
     try {
-      return await loadImage(file);
-    } catch {
-      try {
-        const header = await file.slice(0, 12).text();
-        if (
-          /\.hei[cf]$/i.test(file.name) ||
-          /^image\/hei[cf](?:-sequence)?$/i.test(file.type) ||
-          (header.slice(4, 8) === "ftyp" && HEIF_BRANDS.test(header.slice(8)))
-        ) {
-          const { heicTo } = await import("heic-to/csp");
-          if (typeof createImageBitmap === "function")
-            return await heicTo({ blob: file, type: "bitmap" });
-          return await loadImage(
-            await heicTo({ blob: file, type: "image/png" }),
-          );
-        }
-      } catch {
-        // Use the same actionable error for malformed and unsupported images.
+      const header = await file.slice(0, 12).text();
+      if (
+        /\.hei[cf]$/i.test(file.name) ||
+        /^image\/hei[cf](?:-sequence)?$/i.test(file.type) ||
+        (header.slice(4, 8) === "ftyp" && HEIF_BRANDS.test(header.slice(8)))
+      ) {
+        const { heicTo } = await import("heic-to/csp");
+        if (useBitmap && typeof createImageBitmap === "function")
+          return await heicTo({ blob: file, type: "bitmap" });
+        return await loadImage(await heicTo({ blob: file, type: "image/png" }));
       }
-      throw new ImageReadError("无法读取这张照片，请换一张再试");
+    } catch {
+      // Use the same actionable error for malformed and unsupported images.
     }
+    throw new ImageReadError("无法读取这张照片，请换一张再试");
+  }
+}
+
+// Check the encoded image, not its dimensions or file size. Even a single
+// non-transparent pixel is valid. Only read same-origin or local image data.
+export function isTransparentPhoto(image: HTMLImageElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  try {
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new ImageReadError("无法检查照片，请重新选择");
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 3; i < data.length; i += 4) if (data[i] !== 0) return false;
+    return true;
+  } finally {
+    canvas.width = canvas.height = 1;
   }
 }
 
@@ -85,18 +104,47 @@ async function encodePhoto(
   }
 }
 
-export async function preparePhoto(
-  file: File,
+type PhotoOptions = {
+  maxSide?: number;
+  quality?: number;
+  panorama?: boolean;
+  preserveTransparency?: boolean;
+};
+
+export async function preparePhoto(file: File, options: PhotoOptions = {}) {
+  if (!file.size) throw new ImageReadError("这张照片是空文件");
+  if (file.size > MAX_IMAGE_BYTES) throw new Error(PHOTO_SIZE_ERROR);
+  return renderPhoto(await decodePhoto(file), options);
+}
+
+export async function prepareMemoryPhoto(file: File, maxSide: number) {
+  const options = { maxSide, preserveTransparency: true };
+  // The bitmap decoder can succeed but draw an empty canvas. Retry from the
+  // original File via a different decoder before allowing the post to be saved.
+  for (const retry of [false, true]) {
+    const photo = retry
+      ? await renderPhoto(await decodePhoto(file, false), options)
+      : await preparePhoto(file, options);
+    if (photo.type === "image/jpeg") return photo;
+    const preview = await loadImage(photo).catch(() => null);
+    if (preview && !isTransparentPhoto(preview)) return photo;
+    if (retry && !preview)
+      throw new ImageReadError("照片预览失败，请重新选择原图");
+  }
+  throw new ImageReadError(
+    "照片处理后完全透明，请重新选择原图，或先导出为 JPG 再试。",
+  );
+}
+
+async function renderPhoto(
+  source: ImageBitmap | HTMLImageElement,
   {
     maxSide = 1800,
     quality = 86,
     panorama = false,
     preserveTransparency = false,
-  } = {},
+  }: PhotoOptions,
 ): Promise<Blob> {
-  if (!file.size) throw new ImageReadError("这张照片是空文件");
-  if (file.size > MAX_IMAGE_BYTES) throw new Error(PHOTO_SIZE_ERROR);
-  const source = await decodePhoto(file);
   const canvas = document.createElement("canvas");
   try {
     const width = "naturalWidth" in source ? source.naturalWidth : source.width;
