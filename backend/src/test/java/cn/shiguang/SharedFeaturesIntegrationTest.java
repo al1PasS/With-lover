@@ -82,7 +82,43 @@ class SharedFeaturesIntegrationTest {
         mvc.perform(get(previous).with(two)).andExpect(status().isOk()).andExpect(content().bytes(new byte[]{1,2,3}))
             .andExpect(header().string("Cache-Control", "private, no-store"));
         mvc.perform(get(original).with(two)).andExpect(status().isFound()).andExpect(redirectedUrl("/images/cover.webp"));
+        String remove = history + "/" + archive.at("/entries/0/id").asLong();
+        mvc.perform(delete(remove).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(delete(remove).with(two)).andExpect(status().isForbidden());
+        mvc.perform(delete(remove).with(two).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete(remove).with(one).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(get(previous).with(one)).andExpect(status().isNotFound());
+        mvc.perform(get(history).with(one)).andExpect(jsonPath("$.entries.length()").value(1))
+            .andExpect(jsonPath("$.entries[0].imageUrl").value(original));
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM activity_events WHERE module='cover' AND target_id=? AND actor='activity-two' AND action='deleted'",
+            Integer.class, "history-" + archive.at("/entries/0/id").asLong()));
         mvc.perform(get("/api/v1/media/cover").with(one)).andExpect(content().bytes(new byte[]{4,5,6}));
+    }
+
+    @Test @Transactional void coverCaptionFollowsHomeVisibilityAndNeverArchivesThePhoto() throws Exception {
+        String path = "/api/v1/settings/cover/caption";
+        String guest = path.replace("/v1/", "/v1/public/");
+        String text = "{\"text\":\" 一起去看海 \"}";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).with(one)).andExpect(jsonPath("$.text").value(""));
+        mvc.perform(put(path).with(two).contentType("application/json").content(text)).andExpect(status().isForbidden());
+        for (String invalid : new String[]{"长".repeat(21), "换\n行"}) {
+            mvc.perform(put(path).with(two).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("text", invalid)))).andExpect(status().isBadRequest());
+        }
+        for (int i = 0; i < 2; i++)
+            mvc.perform(put(path).with(two).with(csrf()).contentType("application/json").content(text))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.text").value("一起去看海"));
+        mvc.perform(get(path).with(one)).andExpect(jsonPath("$.text").value("一起去看海"));
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM activity_events WHERE target_id='coverCaption' AND actor='activity-two'", Integer.class));
+        mvc.perform(get("/api/v1/settings/cover/history").with(one)).andExpect(jsonPath("$.entries").isEmpty());
+        var policy = put("/api/v1/admin/privacy").with(one).with(csrf()).contentType("application/json");
+        mvc.perform(policy.content("{\"mode\":\"SELECTED\",\"home\":true}")).andExpect(status().isOk());
+        mvc.perform(get(guest)).andExpect(jsonPath("$.text").value("一起去看海"));
+        mvc.perform(policy.content("{\"mode\":\"PRIVATE\"}")).andExpect(status().isOk());
+        mvc.perform(get(guest)).andExpect(status().isForbidden());
+        mvc.perform(put(path).with(one).with(csrf()).contentType("application/json").content("{\"text\":\"\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.text").value(""));
     }
 
     @Test @Transactional void keepsAuthorAndPublicationTimeThroughEditsAndAccountRename() throws Exception {

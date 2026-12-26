@@ -30,7 +30,7 @@ import java.util.zip.InflaterInputStream;
 @Component
 class AlbumImages {
     static final long MAX_PHOTO_BYTES = 50L * 1024 * 1024;
-    private final Semaphore slots = new Semaphore(2);
+    private final Semaphore slots = new Semaphore(2, true);
     private final Semaphore albumThumbnailSlots = new Semaphore(2, true);
     record Dimensions(int width, int height) {}
     record Image(byte[] content, byte[] thumbnail, Dimensions dimensions) {}
@@ -64,16 +64,19 @@ class AlbumImages {
     record Thumbnail(String mime, byte[] content) {}
 
     Thumbnail thumbnail(byte[] bytes) {
-        if (!slots.tryAcquire()) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "照片正在处理中，请稍后重试");
-        try { return makeThumbnail(bytes, 640, 0.83, false); }
-        finally { slots.release(); }
+        return queuedThumbnail(slots, bytes, 640, 0.83, false);
     }
 
     Thumbnail albumThumbnail(byte[] bytes, AlbumPreview preview) {
+        return queuedThumbnail(albumThumbnailSlots, bytes, preview.maxSide, preview.quality, true);
+    }
+
+    // One page can request eight uncached cards at once. Wait for a decoder without raising the memory limit.
+    private Thumbnail queuedThumbnail(Semaphore pool, byte[] bytes, int maxSide, double quality, boolean manageColor) {
         try {
-            if (albumThumbnailSlots.tryAcquire(8, TimeUnit.SECONDS)) {
-                try { return makeThumbnail(bytes, preview.maxSide, preview.quality, true); }
-                finally { albumThumbnailSlots.release(); }
+            if (pool.tryAcquire(8, TimeUnit.SECONDS)) {
+                try { return makeThumbnail(bytes, maxSide, quality, manageColor); }
+                finally { pool.release(); }
             }
         } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "缩略图正在处理，请稍后重试");

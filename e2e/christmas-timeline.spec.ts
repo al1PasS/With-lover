@@ -85,6 +85,39 @@ test("Christmas entry follows Shanghai December and the letter and lights work o
   ).toBeLessThanOrEqual(1440);
 });
 
+test("members can edit the caption independently and restore the seasonal default", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-25T08:00:00Z"));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const edit = page.getByRole("button", { name: "编辑封面文字" });
+  await expect(edit).toHaveCount(0);
+  await page.getByRole("button", { name: "进入我们的小世界" }).click();
+  await page.getByRole("button", { name: "进入示例空间", exact: true }).click();
+  await expect(edit).toHaveText("和你一起看灯。");
+  await edit.click();
+  const input = page.getByRole("textbox", { name: "封面文字" });
+  await expect(input).toHaveValue("和你一起看灯。");
+  await input.fill("一起看海");
+  await page.getByRole("button", { name: "取消" }).click();
+  await expect(edit).toHaveText("和你一起看灯。");
+  await edit.click();
+  await input.fill("一起看海");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(edit).toHaveText("一起看海");
+  await page.clock.setFixedTime(new Date("2027-01-02T08:00:00Z"));
+  await page.reload();
+  await expect(edit).toHaveText("一起看海");
+  await page.getByRole("button", { name: "查看历史封面" }).click();
+  await expect(page.getByRole("dialog")).toContainText("更换封面后");
+  await page.keyboard.press("Escape");
+  await edit.click();
+  await input.fill("");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(edit).toHaveText("和你一起，哪里都是好天气。");
+});
+
 test("replacing a legacy demo cover remembers the previous image after reload", async ({
   page,
 }) => {
@@ -120,6 +153,25 @@ test("replacing a legacy demo cover remembers the previous image after reload", 
     "src",
     "/images/coffee.webp",
   );
+  const remove = page.getByRole("button", { name: "删除这张历史封面" });
+  await remove.click();
+  const confirmation = page.getByRole("alertdialog");
+  const cancel = confirmation.getByRole("button", { name: "取消" });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(page.getByRole("img", { name: /历史封面/ })).toHaveAttribute(
+    "src",
+    "/images/coffee.webp",
+  );
+  await remove.click();
+  await confirmation.getByRole("button", { name: "确认删除" }).click();
+  await expect(page.getByRole("dialog")).toContainText("更换封面后");
+  await page.reload();
+  await expect(
+    page.getByRole("img", { name: "我们的封面照片" }),
+  ).toHaveAttribute("src", /^data:image\//);
+  await page.getByRole("button", { name: "查看历史封面" }).click();
+  await expect(page.getByRole("dialog")).toContainText("更换封面后");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "退出登录" }).click();
   await expect(page.getByRole("button", { name: "查看历史封面" })).toHaveCount(
@@ -180,6 +232,12 @@ test("timeline cards, independent thumbnails, and later pages load separately", 
     }
     if (path.endsWith("/thumbnail")) {
       if (path.includes("/1/")) await waitFirstImage;
+      if (
+        path.includes("/2/") &&
+        requests.filter((item) => item === path).length === 1
+      )
+        return route.fulfill({ status: 429 });
+      if (path.includes("/3/")) return route.fulfill({ status: 503 });
       return route.fulfill({ contentType: "image/webp", body: photo });
     }
     if (/\/public\/memories\/[12]$/.test(path)) {
@@ -200,9 +258,8 @@ test("timeline cards, independent thumbnails, and later pages load separately", 
     await expect
       .poll(() =>
         cards
-          .locator("img")
           .nth(1)
-          .evaluate((image: HTMLImageElement) => image.naturalWidth),
+          .evaluate((card) => card.querySelector("img")?.naturalWidth ?? 0),
       )
       .toBeGreaterThan(0);
     expect(
@@ -213,6 +270,13 @@ test("timeline cards, independent thumbnails, and later pages load separately", 
     ).toBe(0);
     expect(requests).not.toContain("/public/memories");
     expect(requests).not.toContain("/public/memories/1");
+    expect(
+      requests.filter((path) => path.endsWith("/2/thumbnail")),
+    ).toHaveLength(2);
+    await expect(cards.nth(2)).toContainText("预览加载失败，点开查看原图");
+    expect(
+      requests.filter((path) => path.endsWith("/3/thumbnail")),
+    ).toHaveLength(3);
     releaseFirstImage();
     await expect
       .poll(() =>

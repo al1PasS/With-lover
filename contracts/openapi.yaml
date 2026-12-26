@@ -891,6 +891,35 @@ paths:
     post:
       responses:
         "204": { description: 会话已销毁 }
+  /public/settings/cover/caption:
+    get:
+      responses:
+        "200": &coverCaptionResponse
+          description: 首页封面文字，空字符串表示使用季节默认文字
+          content:
+            application/json:
+              schema: &coverCaption
+                type: object
+                required: [text]
+                properties:
+                  text: { type: string, maxLength: 20 }
+        "403": { description: 首页未向访客开放 }
+  /settings/cover/caption:
+    get:
+      responses:
+        "200": *coverCaptionResponse
+        "401": { description: 需要登录 }
+    put:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: *coverCaption
+      responses:
+        "200": *coverCaptionResponse
+        "400": { description: 须为不超过 20 个字符的单行文字 }
+        "401": { description: 需要登录 }
+        "403": { description: 安全令牌无效 }
   /settings/cover/history:
     get:
       parameters:
@@ -915,6 +944,15 @@ paths:
                         imageUrl: { type: string }
                   nextBefore: { type: integer, format: int64, nullable: true }
         "401": { description: 需要登录 }
+  /settings/cover/history/{id}:
+    delete:
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204": { description: 已永久删除指定历史封面，当前封面不变 }
+        "401": { description: 需要登录 }
+        "403": { description: 安全令牌无效 }
+        "404": { description: 历史封面不存在 }
   /media/cover/history/{id}:
     get:
       parameters:

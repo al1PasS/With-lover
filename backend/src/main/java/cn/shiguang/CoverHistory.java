@@ -28,6 +28,11 @@ class CoverHistory {
             java.sql.Timestamp.from(replacedAt), previous);
     }
 
+    void delete(long id) {
+        if (db.update("DELETE FROM cover_history WHERE id=?", id) == 0)
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "这张历史封面已经删除");
+    }
+
     Page list(Long before) {
         String where = before == null ? "" : " WHERE id < ?";
         var rows = db.query("SELECT id, replaced_at FROM cover_history" + where + " ORDER BY id DESC LIMIT " + (PAGE_SIZE + 1),

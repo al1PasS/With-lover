@@ -205,7 +205,8 @@ body {
   background-color: #f1ccdf;
 }
 .castle-hero .photo-caption {
-  height: 46px;
+  height: auto;
+  min-height: 46px;
   gap: 6px;
   padding-inline: 3px;
   font-size: 10px;
@@ -591,7 +592,7 @@ body {
     width: min(52%, 151px);
   }
   .castle-hero .photo-caption {
-    height: 37px;
+    min-height: 37px;
     font-size: 9px;
   }
   .castle-hero .photo-caption > svg {

@@ -1,6 +1,7 @@
 import CastleScene from "./CastleScene";
 import RecordMomentButton from "./RecordMomentButton";
 import CoverHistory, { readDemoCover, replaceDemoCover } from "./CoverHistory";
+import CoverCaption from "./CoverCaption";
 import { ChristmasInvite, ChristmasPage, isChristmasSeason } from "./Christmas";
 import ConfirmAction from "./ConfirmAction";
 import PostInteractions from "./PostInteractions";
@@ -128,6 +129,36 @@ const demo = import.meta.env.VITE_DEMO !== "false";
 function LoadingBlock({ className = "" }: { className?: string }) {
   return <span className={`loading-block ${className}`} aria-hidden="true" />;
 }
+function MemoryThumbnail({ src, title }: { src: string; title: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const exhausted = failed && attempt >= 2;
+  useEffect(() => {
+    if (!failed || exhausted) return;
+    const timer = window.setTimeout(() => {
+      setFailed(false);
+      setAttempt((previous) => previous + 1);
+    }, attempt === 0 ? 500 : 1500);
+    return () => window.clearTimeout(timer);
+  }, [attempt, failed, exhausted]);
+
+  if (failed)
+    return (
+      <span className="no-photo" role="status">
+        {exhausted ? "预览加载失败，点开查看原图" : "正在重新加载照片…"}
+      </span>
+    );
+  return (
+    <img
+      src={src}
+      alt={title}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 function MemoryLoadingCards({ count }: { count: number }) {
   return (
     <>
@@ -1171,7 +1202,7 @@ export default function App() {
       <article className="memory-card" key={m.id}>
         <button className="photo-button" onClick={open}>
           {image ? (
-            <img src={image} alt={m.title} loading="lazy" decoding="async" />
+            <MemoryThumbnail key={image} src={image} title={m.title} />
           ) : (
             <div className="no-photo">
               <Notebook size={44} />
@@ -1382,9 +1413,11 @@ export default function App() {
                           />
                         )}
                         <div className="photo-caption">
-                          <span>
-                            {christmasHome ? "和你一起看灯。" : "和你一起，哪里都是好天气。"}
-                          </span>
+                          <CoverCaption
+                            key={user ?? ""}
+                            member={Boolean(user)}
+                            fallback={christmasHome ? "和你一起看灯。" : "和你一起，哪里都是好天气。"}
+                          />
                           {user ? (
                             <label
                               className="cover-change"

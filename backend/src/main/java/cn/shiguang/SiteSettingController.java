@@ -2,7 +2,9 @@ package cn.shiguang;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
@@ -19,6 +21,7 @@ import java.util.Base64;
 @RestController @RequestMapping("/api/v1")
 class SiteSettingController {
  private static final Set<String> KEYS=Set.of("cover","messages","wishes","garden","gacha");
+ private static final String CAPTION = "coverCaption";
  private final SiteSettingRepository repo;
  private final PrivacyService privacy;
  private final ActivityService activity;
@@ -36,8 +39,37 @@ class SiteSettingController {
  @GetMapping("/media/cover") ResponseEntity<byte[]> coverImage(WebRequest request){
   return coverResponse(repo.findById("cover").map(x->x.value).orElse(""), request, "private, no-cache");
  }
+ record Caption(@NotNull @Size(max=20) @Pattern(regexp="[^\\p{Cc}\\p{Zl}\\p{Zp}]*") String text) {}
+
+ @GetMapping("/public/settings/cover/caption") Caption publicCaption(){
+  privacy.requirePublic("home");
+  return caption();
+ }
+ @GetMapping("/settings/cover/caption") Caption caption(){
+  return new Caption(repo.findById(CAPTION).map(item -> item.value).orElse(""));
+ }
+ @Transactional
+ @PutMapping("/settings/cover/caption") Caption updateCaption(@Valid @RequestBody Caption input, Principal principal){
+  covers.lock();
+  var item = repo.findById(CAPTION).orElseGet(() -> new SiteSetting(CAPTION, "", principal.getName()));
+  String text = input.text().strip();
+  if (!item.value.equals(text)) {
+   item.value = text;
+   item.updatedAt = Instant.now();
+   item.updatedBy = principal.getName();
+   repo.save(item);
+   activity.record("cover", CAPTION, "updated", "首页封面", "修改了首页封面文字", "/");
+  }
+  return new Caption(text);
+ }
  @GetMapping("/settings/cover/history") ResponseEntity<CoverHistory.Page> coverHistory(@RequestParam(required=false) Long before){
   return ResponseEntity.ok().header("Cache-Control","private, no-store").body(covers.list(before));
+ }
+ @Transactional
+ @DeleteMapping("/settings/cover/history/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
+ void deleteHistoricalCover(@PathVariable long id){
+  covers.delete(id);
+  activity.record("cover", "history-" + id, "deleted", "历史封面", "删除了一张历史封面", "/");
  }
  @GetMapping("/media/cover/history/{id}") ResponseEntity<byte[]> historicalCover(@PathVariable long id){
   return coverResponse(covers.image(id), null, "private, no-store");
@@ -67,7 +99,7 @@ class SiteSettingController {
   if(!PostSettings.handles(key))return new Value(value);
   return new Value(posts.read(key,value).toString(),item.map(x->x.updatedAt.toString()).orElse(""));
  }
- @org.springframework.transaction.annotation.Transactional
+ @Transactional
  @PutMapping("/settings/{key}") Value put(@PathVariable String key,@Valid @RequestBody Value input,Principal principal){
   valid(key);
   boolean post=PostSettings.handles(key);

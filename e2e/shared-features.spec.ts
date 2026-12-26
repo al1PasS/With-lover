@@ -150,6 +150,61 @@ test("both members see album text and type edits", async ({ browser, page }) => 
   }
 });
 
+test("a small cropped photo survives publication and a cold page of thumbnails loads concurrently", async ({ page }) => {
+  await login(page, "activity-two");
+  const csrf = await (await page.request.get("/api/v1/auth/csrf")).json();
+  const headers = { [csrf.headerName]: csrf.token };
+  const ids: string[] = [];
+  const title = `裁图测试 ${Date.now()}`;
+  try {
+    await page.goto("/timeline");
+    await page.getByRole("button", { name: "新增回忆" }).click();
+    const editor = page.getByRole("dialog");
+    await editor.getByLabel("给这一刻起个名字").fill(title);
+    await editor.getByLabel("想记住的故事").fill("合成裁图");
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 12;
+      canvas.height = 31;
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = "#b4465a";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL();
+    });
+    await editor.locator('input[type="file"]').setInputFiles({
+      name: "crop.png", mimeType: "image/png", buffer: Buffer.from(png.split(",")[1], "base64"),
+    });
+    await expect(editor.getByRole("img", { name: "待发布照片预览" })).toBeVisible();
+    const saved = page.waitForResponse(res => res.request().method() === "POST" && res.url().endsWith("/api/v1/memories"));
+    await editor.getByRole("button", { name: "收藏这一刻" }).click();
+    const memory = await (await saved).json();
+    ids.push(memory.id);
+    expect(memory.image.length).toBeLessThan(2048);
+    const photo = page.getByRole("img", { name: title });
+    await expect(photo).toHaveJSProperty("naturalWidth", 12);
+    await expect(photo).toHaveJSProperty("naturalHeight", 31);
+    await photo.click();
+    await expect(page.locator(".detail-photo")).toHaveAttribute("src", memory.image);
+
+    const tag = "cold-" + Date.now();
+    const large = "data:image/webp;base64," + (await (await page.request.get("/images/coffee.webp")).body()).toString("base64");
+    for (let i = 0; i < 8; i++) {
+      const response = await page.request.post("/api/v1/memories", { headers, data: {
+        title, body: "合成并发测试", date: "2026-01-01", city: "", tag,
+        image: i < 4 ? memory.image : large, published: true, publicVisible: false, publicSummary: "", version: 0,
+      } });
+      expect(response.status()).toBe(201);
+      ids.push((await response.json()).id);
+    }
+    const { items } = await (await page.request.get("/api/v1/memories/cards?tag=" + tag)).json();
+    expect(items).toHaveLength(8);
+    const responses = await Promise.all(items.map(({ thumbnail }: { thumbnail: string }) => page.request.get(thumbnail)));
+    for (const response of responses) expect(response.status()).toBe(200);
+  } finally {
+    for (const id of ids) await page.request.delete(`/api/v1/memories/${id}`, { headers });
+  }
+});
+
 test("home loads two previews, fetches one full memory on demand and refreshes after editing", async ({ page }, testInfo) => {
   await login(page, "activity-one");
   const csrf = await (await page.request.get("/api/v1/auth/csrf")).json();

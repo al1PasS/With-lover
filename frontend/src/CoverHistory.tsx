@@ -1,7 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { ClockCounterClockwise, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { request } from "./api/client";
+import { ApiError, request } from "./api/client";
+import { demoActivity } from "./Activity";
+import ConfirmAction from "./ConfirmAction";
 import type { paths } from "./api/schema";
 import { postTime } from "./dates";
 
@@ -48,7 +50,9 @@ export function replaceDemoCover(imageUrl: string) {
 
 function HistoryGallery() {
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [selected, setSelected] = useState<Entry>();
+  const [selectedId, setSelectedId] = useState<number>();
+  const selected =
+    entries.find((entry) => entry.id === selectedId) ?? entries[0];
   const [before, setBefore] = useState<number>();
   const [nextBefore, setNextBefore] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -76,7 +80,6 @@ function HistoryGallery() {
               ? page.entries
               : [...previous, ...page.entries],
           );
-          setSelected((previous) => previous ?? page.entries[0]);
           setNextBefore(page.nextBefore);
         },
         (error: Error) => {
@@ -89,10 +92,67 @@ function HistoryGallery() {
     return () => controller.abort();
   }, [attempt, before]);
 
+  async function remove(entry: Entry) {
+    if (demo) {
+      const stored = readDemoCover();
+      const remaining = stored.entries.filter(
+        (item) => item.id !== entry.id || item.replacedAt !== entry.replacedAt,
+      );
+      if (remaining.length !== stored.entries.length) {
+        localStorage.setItem(
+          coverKey,
+          JSON.stringify({ ...stored, entries: remaining }),
+        );
+        demoActivity(
+          "cover",
+          `history-${entry.id}`,
+          "deleted",
+          "历史封面",
+          "删除了一张历史封面",
+          "/",
+        );
+      }
+    } else {
+      try {
+        await request(`/settings/cover/history/${entry.id}`, {
+          method: "DELETE",
+        });
+      } catch (error) {
+        // The other member may already have removed this entry.
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+    }
+    const index = entries.indexOf(entry);
+    setEntries((previous) => previous.filter((item) => item.id !== entry.id));
+    setSelectedId((entries[index + 1] ?? entries[index - 1])?.id);
+    setImageFailed(false);
+    if (entries.length === 1 && nextBefore !== null) {
+      setLoading(true);
+      setError("");
+      if (before === nextBefore) setAttempt((value) => value + 1);
+      setBefore(nextBefore);
+    }
+  }
+
   return (
     <>
       {selected && (
         <figure className="cover-history-preview">
+          <ConfirmAction
+            key={selected.id}
+            title="删除这张历史封面？"
+            description={`这张在 ${postTime(selected.replacedAt)} 换下的封面将永久删除。当前首页封面不受影响。`}
+            onConfirm={() => remove(selected)}
+            disabled={loading}
+          >
+            <button
+              className="cover-history-delete"
+              aria-label="删除这张历史封面"
+              title="删除这张历史封面"
+            >
+              <X size={16} weight="bold" aria-hidden="true" />
+            </button>
+          </ConfirmAction>
           {imageFailed ? (
             <button
               className="subtle-link"
@@ -123,7 +183,7 @@ function HistoryGallery() {
                 aria-pressed={selected?.id === entry.id}
                 onClick={() => {
                   setImageFailed(false);
-                  setSelected(entry);
+                  setSelectedId(entry.id);
                 }}
               >
                 <time dateTime={entry.replacedAt}>
