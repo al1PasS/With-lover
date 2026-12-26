@@ -1,4 +1,5 @@
 import { test, expect } from "../frontend/node_modules/@playwright/test/index";
+import { heic } from "./synthetic-heic";
 
 test("an empty bitmap is retried from the file and an empty upload cannot be published by accident", async ({
   page,
@@ -28,7 +29,7 @@ test("an empty bitmap is retried from the file and an empty upload cannot be pub
     mimeType: "image/webp",
     buffer: Buffer.from(blank.split(",")[1], "base64"),
   });
-  await expect(dialog.getByRole("alert")).toContainText("完全透明");
+  await expect(dialog.getByRole("alert")).toContainText("没有可见像素");
   await expect(save).toBeDisabled();
   await expect(dialog.locator(".photo-preview")).toHaveCount(0);
   await page.evaluate(() => {
@@ -126,4 +127,69 @@ test("old transparent posts explain how to replace the photo without changing th
   await expect(dialog.getByLabel("给这一刻起个名字")).toHaveValue("旧照片");
   await expect(dialog.locator('input[type="file"]')).toHaveCount(1);
   expect(writes).toEqual([]);
+});
+
+test("mobile import recovers from silent canvas failure for each supported format", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.addInitScript(() =>
+    sessionStorage.setItem("shiguang:demo-user", "测试成员"),
+  );
+  await page.goto("/timeline");
+  await page.getByRole("button", { name: "新增回忆" }).click();
+  const dialog = page.getByRole("dialog");
+  const files = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 600;
+    const c = canvas.getContext("2d")!;
+    c.fillStyle = "#da2030";
+    c.fillRect(0, 0, 1200, 600);
+    const jpeg = canvas.toDataURL("image/jpeg");
+    c.clearRect(0, 0, 240, 600);
+    const png = canvas.toDataURL();
+    const webp = canvas.toDataURL("image/webp");
+    // Both ImageBitmap and HTMLImageElement draw without throwing,
+    // but neither writes any pixels into the upload canvas.
+    CanvasRenderingContext2D.prototype.drawImage = () => {};
+    return [jpeg, png, webp];
+  });
+  const input = dialog.locator('input[type="file"]');
+  const preview = dialog.getByRole("img", { name: "待发布照片预览" });
+  for (const [index, name] of [
+    "crop.jpeg",
+    "crop.png",
+    "crop.webp",
+    "crop.heic",
+    "crop.heif",
+  ].entries()) {
+    const buffer =
+      index < 3 ? Buffer.from(files[index].split(",")[1], "base64") : heic;
+    await input.setInputFiles({
+      name,
+      mimeType: "application/octet-stream",
+      buffer,
+    });
+    await expect(preview, name).toHaveJSProperty(
+      "naturalWidth",
+      index < 3 ? 1000 : 420,
+      { timeout: 10000 },
+    );
+    const [corner, red] = await preview.evaluate(
+      async (image: HTMLImageElement) => {
+        const bitmap = await createImageBitmap(image);
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(bitmap, 0, 0);
+        return [
+          ctx.getImageData(10, 10, 1, 1).data[3],
+          ctx.getImageData(Math.floor(bitmap.width * 0.32), 10, 1, 1).data[0],
+        ];
+      },
+    );
+    expect(corner, name).toBe(index === 1 || index === 2 ? 0 : 255);
+    expect(red, name).toBeGreaterThan(160);
+    await dialog.getByRole("button", { name: "移除照片" }).click();
+  }
 });

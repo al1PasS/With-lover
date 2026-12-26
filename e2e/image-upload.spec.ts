@@ -1,3 +1,4 @@
+import { heic } from "./synthetic-heic";
 import { expect, test } from "../frontend/node_modules/@playwright/test/index";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -9,12 +10,6 @@ test.use({
 test.skip(
   process.env.IMAGE_UPLOAD_REAL_TEST !== "true",
   "requires the production build behind Nginx with an isolated API and synthetic accounts",
-);
-
-// Synthetic 420 × 60 red/blue PNG encoded with macOS sips, with no personal metadata.
-const heic = Buffer.from(
-  "AAAAJGZ0eXBoZWljAAAAAG1pZjFNaVBybWlhZk1pSEJoZWljAAABhW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAADnBpdG0AAAAAAAEAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAAOVpcHJwAAAAxGlwY28AAAATY29scm5jbHgAAgACAAaAAAAADGNsbGkAywBAAAAAFGlzcGUAAAAAAAABpAAAADwAAAAJaXJvdAAAAAAQcGl4aQAAAAADCAgIAAAAcGh2Y0MBA3AAAACwAAAAAAAe8AD8/fj4AAALA6AAAQAXQAEMAf//A3AAAAMAsAAAAwAAAwAecCShAAEAIkIBAQNwAAADALAAAAMAAAMAHqANiBBz3iHuRZVNwICBgCCiAAEACUQBwGFyyEBTJAAAABlpcG1hAAAAAAAAAAEAAQaBAgMFhoQAAAAeaWxvYwAAAABEAAABAAEAAAABAAABuQAAAFMAAAABbWRhdAAAAAAAAABjAAAATygBr6NvRoF8//ww3/+8L7L7kHz7Fv2elHtxUjOMirMFL/+YbmHpaXfy5ITpWBQfajkQSdDv0IAAAAMAaMA+bcX844qL/aLvA44c6sAADGg=",
-  "base64",
 );
 
 function padHeif(size: number) {

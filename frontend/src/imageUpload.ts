@@ -1,3 +1,5 @@
+import type { PhotoResult } from "./memoryPhoto.worker";
+
 export const MAX_IMAGE_MB = 50;
 export const MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024;
 export const PHOTO_ACCEPT = "image/*,.heic,.heif";
@@ -61,6 +63,14 @@ export function isTransparentPhoto(image: HTMLImageElement) {
     context.drawImage(image, 0, 0);
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
     for (let i = 3; i < data.length; i += 4) if (data[i] !== 0) return false;
+    // Do not label an existing photo as empty on a device that cannot
+    // even draw and read back a known opaque pixel.
+    const probe = document.createElement("canvas");
+    probe.width = probe.height = 1;
+    probe.getContext("2d")?.fillRect(0, 0, 1, 1);
+    context.drawImage(probe, 0, 0);
+    if (!context.getImageData(0, 0, 1, 1).data[3])
+      throw new ImageReadError("浏览器无法读取照片像素");
     return true;
   } finally {
     canvas.width = canvas.height = 1;
@@ -111,29 +121,79 @@ type PhotoOptions = {
   preserveTransparency?: boolean;
 };
 
-export async function preparePhoto(file: File, options: PhotoOptions = {}) {
+function checkFile(file: File) {
   if (!file.size) throw new ImageReadError("这张照片是空文件");
   if (file.size > MAX_IMAGE_BYTES) throw new Error(PHOTO_SIZE_ERROR);
+}
+
+export async function preparePhoto(file: File, options: PhotoOptions = {}) {
+  checkFile(file);
   return renderPhoto(await decodePhoto(file), options);
 }
 
-export async function prepareMemoryPhoto(file: File, maxSide: number) {
-  const options = { maxSide, preserveTransparency: true };
-  // The bitmap decoder can succeed but draw an empty canvas. Retry from the
-  // original File via a different decoder before allowing the post to be saved.
-  for (const retry of [false, true]) {
-    const photo = retry
-      ? await renderPhoto(await decodePhoto(file, false), options)
-      : await preparePhoto(file, options);
-    if (photo.type === "image/jpeg") return photo;
-    const preview = await loadImage(photo).catch(() => null);
-    if (preview && !isTransparentPhoto(preview)) return photo;
-    if (retry && !preview)
-      throw new ImageReadError("照片预览失败，请重新选择原图");
+const conversionErrors = {
+  empty: "图片中没有可见像素，请检查相册里的原图，或选择其他照片。",
+  dimensions: "照片分辨率过大，请缩小后再试",
+  size: "照片压缩后仍然过大，请换一张再试",
+  decode: "无法读取这张照片，请检查文件是否完整，或换一张再试。",
+};
+
+async function convertWithoutCanvas(file: File, maxSide: number) {
+  let worker: Worker | undefined;
+  let timeout: number | undefined;
+  try {
+    worker = new Worker(new URL("./memoryPhoto.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    const converter = worker;
+    const result = await new Promise<PhotoResult>((resolve, reject) => {
+      timeout = window.setTimeout(
+        () => reject(new ImageReadError("照片处理超时，请稍后重试。")),
+        45000,
+      );
+      converter.onerror = converter.onmessageerror = () =>
+        reject(new ImageReadError(conversionErrors.decode));
+      converter.onmessage = (event: MessageEvent<PhotoResult>) =>
+        resolve(event.data);
+      converter.postMessage({
+        file,
+        maxSide,
+        maxPixels: MAX_PIXELS,
+        maxBytes: MAX_COMPRESSED_BYTES,
+      });
+    });
+    if ("error" in result)
+      throw new ImageReadError(conversionErrors[result.error]);
+    // Only confirm that the browser can show the result. Reading the same
+    // canvas again would reject a good image on affected phones.
+    await loadImage(result.photo);
+    return result.photo;
+  } catch (error) {
+    if (error instanceof ImageReadError) throw error;
+    throw new ImageReadError(conversionErrors.decode);
+  } finally {
+    window.clearTimeout(timeout);
+    worker?.terminate();
   }
-  throw new ImageReadError(
-    "照片处理后完全透明，请重新选择原图，或先导出为 JPG 再试。",
-  );
+}
+
+export async function prepareMemoryPhoto(file: File, maxSide: number) {
+  checkFile(file);
+  const options = { maxSide, preserveTransparency: true };
+  try {
+    for (const useBitmap of [true, false]) {
+      const photo = await renderPhoto(
+        await decodePhoto(file, useBitmap),
+        options,
+      );
+      if (photo.type === "image/jpeg") return photo;
+      const preview = await loadImage(photo);
+      if (!isTransparentPhoto(preview)) return photo;
+    }
+  } catch {
+    // A browser decoder or canvas may throw instead of returning empty pixels.
+  }
+  return convertWithoutCanvas(file, maxSide);
 }
 
 async function renderPhoto(
