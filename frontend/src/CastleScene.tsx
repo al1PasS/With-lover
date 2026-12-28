@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Key, Pause, Play, Sparkle } from "@phosphor-icons/react";
 
 const petals = [
@@ -21,6 +21,16 @@ export default function CastleScene({
   motionScope?: string;
 }) {
   const [paused, setPaused] = useState(false);
+  const [offscreen, setOffscreen] = useState(false);
+  const scene = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!scene.current || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setOffscreen(!entry.isIntersecting);
+    });
+    observer.observe(scene.current);
+    return () => observer.disconnect();
+  }, []);
   return (
     <>
       <picture className="castle-art" aria-hidden="true">
@@ -43,10 +53,12 @@ export default function CastleScene({
           height={1024}
           alt=""
           decoding="async"
+          fetchPriority="high"
         />
       </picture>
       <div
-        className={`castle-magic${paused ? " is-paused" : ""}`}
+        ref={scene}
+        className={`castle-magic${paused || offscreen ? " is-paused" : ""}`}
         aria-hidden="true"
       >
         {!christmas && (

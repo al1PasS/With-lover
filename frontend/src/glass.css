@@ -109,8 +109,132 @@
   outline-offset: 4px;
 }
 
+/* Same footprint as the enhanced controls, without a live backdrop or lens. */
+.glass-header-surface.glass-lite,
+.mobile-nav.glass-lite {
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  box-shadow:
+    inset 0 1px 2px #fff6,
+    inset 0 -1px 2px #613e2c14;
+}
+
+@supports (background: color-mix(in srgb, red, transparent)) {
+  .glass-header-surface.glass-lite {
+    background: var(--glass-chrome);
+  }
+}
+
+.hero-record-button.glass-lite {
+  background-image: linear-gradient(#fff2, transparent 42%, #3a0a1712);
+  box-shadow:
+    inset 0 1px 2px #fff5,
+    inset 0 0 0 1px #fff2,
+    0 5px 16px #56203943;
+  transition: transform 120ms ease-out;
+}
+
+.hero-record-button.glass-lite:active,
+.mobile-nav.glass-lite a:active {
+  transform: scale(0.96);
+}
+
+.mobile-nav.glass-lite,
 .mobile-nav.lg-tab-bar {
   display: none;
+}
+
+.mobile-nav.glass-lite {
+  padding: 4px;
+  border-radius: 30px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-nav.glass-lite a,
+.mobile-nav .nav-selection {
+  width: var(--lg-tab-width);
+  height: 52px;
+  border-radius: 26px;
+}
+
+.mobile-nav .nav-selection {
+  position: absolute;
+  background: #1812131a;
+  transform: translateX(calc(var(--selected) * 100%));
+  transition: transform 190ms ease-out;
+}
+
+[data-theme="dark"] .mobile-nav .nav-selection {
+  background: #0004;
+}
+
+.mobile-nav.glass-lite a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  position: relative;
+  font-size: 10px;
+  font-weight: 500;
+  transition:
+    color 140ms,
+    transform 120ms;
+}
+
+.mobile-nav.glass-lite a[aria-current] {
+  color: var(--glass-ink);
+}
+
+.mobile-nav.glass-lite a svg {
+  width: 26px;
+  height: 26px;
+}
+
+.mobile-nav.glass-lite a span {
+  text-box: trim-both cap alphabetic;
+}
+
+.album-switch.glass-lite {
+  display: inline-flex;
+  border-radius: 20px;
+  background: var(--line);
+}
+
+.album-switch.glass-lite label {
+  position: relative;
+  width: 84px;
+  padding: 2px;
+}
+
+.album-switch.glass-lite input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.album-switch.glass-lite span {
+  display: block;
+  border-radius: 18px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 36px;
+}
+
+.album-switch.glass-lite input:checked + span {
+  font-weight: 500;
+  background: var(--surface);
+  box-shadow: 0 1px 3px #22181220;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass-header-surface.glass-lite,
+  .mobile-nav.glass-lite {
+    background: var(--surface);
+  }
 }
 
 .mobile-nav,
@@ -123,6 +247,8 @@
   margin-bottom: 22px;
 }
 
+.mobile-nav.glass-lite a:focus-visible,
+.album-switch.glass-lite input:focus-visible + span,
 .mobile-nav .lg-tab:focus-visible,
 .album-switch .lg-tab:focus-visible {
   outline: 2px solid var(--glass-ink);
@@ -155,6 +281,7 @@
     padding-inline: 6px;
   }
 
+  .mobile-nav.glass-lite,
   .mobile-nav.lg-tab-bar {
     /* Size Glisse's equal-width slots and their lens together on small screens. */
     --lg-tab-width: clamp(54px, calc((100vw - 32px) / var(--lg-tabs)), 76px);
@@ -167,6 +294,12 @@
     width: max-content;
     margin-inline: auto;
     box-shadow: var(--glass-shadow);
+  }
+
+  .mobile-nav.glass-lite {
+    box-shadow:
+      inset 0 1px 2px #fff6,
+      var(--glass-shadow);
   }
 
   .mobile-nav.lg-tab-bar > .lg-tab-bar-glass {

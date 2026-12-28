@@ -1,13 +1,14 @@
-import { imageSize } from "image-size";
+import { renderPhoto, type PhotoOptions } from "./photoRender";
 
-// One file per worker. Do not use canvas, browser image decoders or readback
-// here: a successful native decode can still give us an empty canvas.
+// One file per worker. The recovery path intentionally bypasses the native
+// decoder and canvas: even a successful draw can return empty pixels.
 type Input = {
   file: File;
   maxSide: number;
   maxBytes: number;
   maxPixels: number;
 };
+export type PhotoInput = Input | { source: ImageBitmap; options: PhotoOptions };
 type Failure = "empty" | "dimensions" | "size" | "decode";
 export type PhotoResult = { photo: Blob } | { error: Failure };
 
@@ -41,6 +42,7 @@ async function decode(file: File, limit: number) {
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
   // A mobile picker may retain the old extension after cropping.
+  const { imageSize } = await import("image-size");
   const { width, height, type } = imageSize(bytes);
   checkSize(width, height, limit);
   switch (type) {
@@ -103,9 +105,13 @@ async function convert({
   return { error: "size" };
 }
 
-self.onmessage = async (event: MessageEvent<Input>) => {
+self.onmessage = async ({ data }: MessageEvent<PhotoInput>) => {
   try {
-    self.postMessage(await convert(event.data));
+    if ("source" in data) {
+      self.postMessage({ photo: await renderPhoto(data.source, data.options) });
+    } else {
+      self.postMessage(await convert(data));
+    }
   } catch (error) {
     self.postMessage({
       error:

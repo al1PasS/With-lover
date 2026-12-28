@@ -1,3 +1,5 @@
+import { Lunar, LunarYear } from "lunar-typescript";
+import { nextLunarBirthday } from "./lunar";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { dayDiff, nextAnniversary, today } from "./dates";
 afterEach(() => {
@@ -27,7 +29,6 @@ describe("北京时间日期语义", () => {
     expect(nextAnniversary("2020-05-20", "2026-05-21")).toBe("2027-05-20"));
 });
 
-import { nextLunarBirthday } from "./dates";
 describe("农历生日逐年换算", () => {
   it("不需要浏览器提供农历或 formatToParts 接口", () => {
     vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts").mockImplementation(() => {
@@ -55,6 +56,20 @@ describe("农历生日逐年换算", () => {
     const next = nextLunarBirthday(7, 8, "2026-08-21");
     expect(next.startsWith("2027-")).toBe(true);
     expect(nextLunarBirthday(7, 8, next)).toBe(next);
+  });
+  it("春节切年、闰月和大小月日期与完整农历换算一致", () => {
+    for (const year of [2025, 2026, 2027, 2033]) {
+      const newYear = Lunar.fromYmd(year, 1, 1).getSolar().toYmd();
+      const lastDay = LunarYear.fromYear(year - 1).getMonth(12)!.getDayCount();
+      const eve = Lunar.fromYmd(year - 1, 12, lastDay).getSolar().toYmd();
+      expect(nextLunarBirthday(12, lastDay, eve)).toBe(eve);
+      expect(nextLunarBirthday(1, 1, eve)).toBe(newYear);
+      for (let month = 1; month <= 12; month++) {
+        const day = LunarYear.fromYear(year).getMonth(month)!.getDayCount();
+        const end = Lunar.fromYmd(year, month, day).getSolar().toYmd();
+        expect(nextLunarBirthday(month, day, newYear)).toBe(end);
+      }
+    }
   });
   it("确认关系当天为0天", () =>
     expect(dayDiff("2026-09-12", "2026-09-12")).toBe(0));

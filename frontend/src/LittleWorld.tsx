@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import {
   ArrowClockwise,
   ChatCircleDots,
@@ -14,10 +14,10 @@ import {
   Drop,
   SunHorizon,
   Leaf,
-  LockSimple,
 } from "@phosphor-icons/react";
 import { useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { PageTitle, VisitorGate } from "./PageIntro";
+import { useSearchParams } from "react-router-dom";
 import { useSharedState } from "./sharedState";
 import ConfirmAction from "./ConfirmAction";
 import PostInteractions from "./PostInteractions";
@@ -124,27 +124,6 @@ const initialGacha: Gacha = {
   ],
 };
 
-export function PageTitle({
-  title,
-  copy,
-  action,
-}: {
-  title: string;
-  copy: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="little-page-title">
-      <div>
-        <span>OUR LITTLE WORLD</span>
-        <h1>{title}</h1>
-        <p>{copy}</p>
-      </div>
-      {action}
-    </div>
-  );
-}
-
 function LoginGate({
   user,
   onLogin,
@@ -163,32 +142,6 @@ function LoginGate({
       <button className="primary" onClick={onLogin}>
         进入空间
       </button>
-    </div>
-  );
-}
-
-export function VisitorGate({
-  title,
-  onLogin,
-}: {
-  title: string;
-  onLogin: () => void;
-}) {
-  return (
-    <div className="visitor-gate">
-      <div className="visitor-gate-mark">
-        <LockSimple weight="duotone" />
-      </div>
-      <div>
-        <h1>{title}</h1>
-        <p>
-          这一页先轻轻合上了。这里收藏着只属于我们的内容，登录后就能继续翻看。
-        </p>
-        <button className="primary" onClick={onLogin}>
-          登录后再看
-        </button>
-        <Link to="/">先回首页看看</Link>
-      </div>
     </div>
   );
 }

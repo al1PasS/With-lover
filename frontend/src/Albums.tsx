@@ -1,7 +1,11 @@
 import {
   lazy,
+  memo,
   Suspense,
+  useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -9,7 +13,7 @@ import {
   type PointerEvent,
 } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { SegmentedControl } from "glisse";
+import { loadControls, useGlass } from "./useGlass";
 import ConfirmAction from "./ConfirmAction";
 import {
   ArrowLeft,
@@ -30,7 +34,7 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, request } from "./api/client";
 import type { components, paths } from "./api/schema";
-import { PageTitle, VisitorGate } from "./LittleWorld";
+import { PageTitle, VisitorGate } from "./PageIntro";
 import { demoSettingActivity } from "./Activity";
 import { today } from "./dates";
 import {
@@ -50,6 +54,51 @@ const albumCategories = [
   { value: "event", label: "事件相册" },
   { value: "thing", label: "事物相册" },
 ] satisfies { value: Album["category"]; label: string }[];
+
+const AlbumSwitch = memo(function AlbumSwitch({
+  category,
+  onChange,
+}: {
+  category: Album["category"];
+  onChange: (category: Album["category"]) => void;
+}) {
+  const { glass, keepFallback } = useGlass(loadControls);
+  return glass ? (
+    <glass.SegmentedControl
+      className="album-switch"
+      aria-label="相册分类"
+      size="lg"
+      items={albumCategories}
+      value={category}
+      onValueChange={(value) => {
+        const option = albumCategories.find((item) => item.value === value);
+        if (option) onChange(option.value);
+      }}
+    />
+  ) : (
+    <div
+      className="album-switch glass-lite"
+      role="radiogroup"
+      aria-label="相册分类"
+      onFocusCapture={keepFallback}
+      onPointerDownCapture={keepFallback}
+    >
+      {albumCategories.map(({ value, label }) => (
+        <label key={value}>
+          <input
+            type="radio"
+            name="album-category"
+            value={value}
+            checked={value === category}
+            onChange={() => onChange(value)}
+          />
+          <span>{label}</span>
+        </label>
+      ))}
+    </div>
+  );
+});
+
 type AlbumUpdate = components["schemas"]["AlbumUpdate"];
 type Photo = components["schemas"]["AlbumPhoto"];
 type Album = {
@@ -126,6 +175,65 @@ function summary(album: Stored): Album {
   };
 }
 
+// Reuse the grid's decoded preview while the authorized full image loads.
+// Fetching a second thumbnail can cost another round trip for no-store media.
+function ViewerPhoto({ photo, alt }: { photo: Photo; alt: string }) {
+  const preview = useRef<HTMLCanvasElement>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
+    "loading",
+  );
+  const [attempt, setAttempt] = useState(0);
+  useLayoutEffect(() => {
+    const canvas = preview.current;
+    const thumbnail = document
+      .getElementById(`activity-${photo.id}`)
+      ?.querySelector("img");
+    if (!canvas || !thumbnail?.complete || !thumbnail.naturalWidth) return;
+    const scale = Math.min(
+      1,
+      640 / Math.max(thumbnail.naturalWidth, thumbnail.naturalHeight),
+    );
+    canvas.width = Math.max(1, Math.round(thumbnail.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(thumbnail.naturalHeight * scale));
+    canvas
+      .getContext("2d")
+      ?.drawImage(thumbnail, 0, 0, canvas.width, canvas.height);
+  }, [photo.id]);
+
+  return (
+    <>
+      {status !== "ready" && <canvas ref={preview} aria-hidden="true" />}
+      <img
+        key={attempt}
+        src={photo.src}
+        alt={alt}
+        decoding="async"
+        fetchPriority="high"
+        draggable={false}
+        style={{ opacity: status === "ready" ? 1 : 0 }}
+        onLoad={async ({ currentTarget }) => {
+          // Loading and decoding can finish in different frames.
+          await currentTarget.decode?.().catch(() => {});
+          if (currentTarget.isConnected) setStatus("ready");
+        }}
+        onError={() => setStatus("failed")}
+      />
+      {status === "failed" && (
+        <button
+          type="button"
+          className="album-photo-retry"
+          onClick={() => {
+            setStatus("loading");
+            setAttempt((value) => value + 1);
+          }}
+        >
+          重新加载大图
+        </button>
+      )}
+    </>
+  );
+}
+
 export default function AlbumsPage({
   user,
   onLogin,
@@ -166,15 +274,22 @@ export default function AlbumsPage({
   const albumPath = albumId
     ? `/albums/${encodeURIComponent(albumId)}`
     : "/albums";
-  const params = new URLSearchParams(location.search);
+  const params = useMemo(
+    () => new URLSearchParams(location.search),
+    [location.search],
+  );
   const photoChange = user && albumId ? params.get("photoChange") : null;
   const legacyPhoto = user && albumId ? params.get("activity") : null;
-  const requestedPhotos = new Set(
-    photoChange === "added" || photoChange === "cover"
-      ? params.getAll("photo").filter(Boolean).slice(0, 25)
-      : legacyPhoto
-        ? [legacyPhoto]
-        : [],
+  const requestedPhotos = useMemo(
+    () =>
+      new Set(
+        photoChange === "added" || photoChange === "cover"
+          ? params.getAll("photo").filter(Boolean).slice(0, 25)
+          : legacyPhoto
+            ? [legacyPhoto]
+            : [],
+      ),
+    [params, photoChange, legacyPhoto],
   );
   const inspectingUpdate = requestedPhotos.size > 0;
   const updateLocation = inspectingUpdate ? location.key : null;
@@ -185,14 +300,24 @@ export default function AlbumsPage({
         ? "这条更新的照片"
         : "这次添加的照片";
   const currentDetail = detail?.album.id === albumId ? detail : null;
-  const visiblePhotos = !currentDetail
-    ? []
-    : inspectingUpdate
-      ? currentDetail.photos.filter((photo) => requestedPhotos.has(photo.id))
-      : currentDetail.photos;
+  const visiblePhotos = useMemo(
+    () =>
+      !currentDetail
+        ? []
+        : inspectingUpdate
+          ? currentDetail.photos.filter((photo) =>
+              requestedPhotos.has(photo.id),
+            )
+          : currentDetail.photos,
+    [currentDetail, inspectingUpdate, requestedPhotos],
+  );
   const selectedIndex = visiblePhotos.findIndex((p) => p.id === selection);
   const selected = visiblePhotos[selectedIndex];
-  const refresh = () => setReload((x) => x + 1);
+  const refresh = useCallback(() => setReload((x) => x + 1), []);
+  const openPhoto = useCallback((id: string, button: HTMLButtonElement) => {
+    photoOpener.current = button;
+    setSelection(id);
+  }, []);
 
   function stepPhoto(direction: -1 | 1) {
     swipeStart.current = null;
@@ -568,13 +693,13 @@ export default function AlbumsPage({
     }
   }
 
-  async function movePhoto(id: string, index: number) {
+  const moveBlocked = Boolean(busy) || loading;
+  const movePhoto = useCallback(async (id: string, index: number) => {
     if (
       !user ||
       !detail ||
       detail.album.id !== albumId ||
-      busy ||
-      loading ||
+      moveBlocked ||
       orderRequest.current
     )
       return;
@@ -642,7 +767,7 @@ export default function AlbumsPage({
         if (!conflictReload.current) setBusy("");
       }
     }
-  }
+  }, [user, detail, albumId, moveBlocked, albumPath, refresh]);
 
   const feedback = (
     <>
@@ -849,11 +974,8 @@ export default function AlbumsPage({
               photos={visiblePhotos}
               coverId={album.coverId}
               sortable={sortable}
-              move={(id, index) => void movePhoto(id, index)}
-              open={(id, button) => {
-                photoOpener.current = button;
-                setSelection(id);
-              }}
+              move={movePhoto}
+              open={openPhoto}
             />
           </Suspense>
         ) : (
@@ -929,11 +1051,9 @@ export default function AlbumsPage({
                       swipeStart.current = null;
                     }}
                   >
-                    <img
+                    <ViewerPhoto
                       key={selected.id}
-                      src={selected.src}
-                      decoding="async"
-                      draggable={false}
+                      photo={selected}
                       alt={`《${album.title}》中的第 ${selectedIndex + 1} 张照片`}
                     />
                     {visiblePhotos.length > 1 && (
@@ -1070,17 +1190,7 @@ export default function AlbumsPage({
           ) : undefined
         }
       />
-      <SegmentedControl
-        className="album-switch"
-        aria-label="相册分类"
-        size="lg"
-        items={albumCategories}
-        value={category}
-        onValueChange={(value) => {
-          const option = albumCategories.find((item) => item.value === value);
-          if (option) setCategory(option.value);
-        }}
-      />
+      <AlbumSwitch category={category} onChange={setCategory} />
       <section className="album-collection-wall" aria-busy={loading}>
         {filtered.map((album, index) => (
           <Link to={`/albums/${encodeURIComponent(album.id)}`} key={album.id}>

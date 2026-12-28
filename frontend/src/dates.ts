@@ -1,5 +1,3 @@
-import { Lunar, LunarYear, Solar } from "lunar-typescript";
-
 // Locale output varies across browser/ICU versions (en-CA may use MM/DD/YYYY).
 // Date calculations require YYYY-MM-DD, regardless of the device's locale/timezone.
 export const today = () =>
@@ -17,29 +15,6 @@ export function nextAnniversary(date: string, now = today()) {
   let result = candidate(year);
   if (result < now) result = candidate(++year);
   return result;
-}
-
-/** Birthday recurrence uses the regular lunar month, not a leap month. */
-export function nextLunarBirthday(
-  month: number,
-  day: number,
-  now = today(),
-): string {
-  if (!Number.isInteger(month) || month < 1 || month > 12 ||
-      !Number.isInteger(day) || day < 1 || day > 30) {
-    throw new Error("无效的农历生日");
-  }
-  const [year, solarMonth, solarDay] = now.split("-").map(Number);
-  const lunarYear = Solar.fromYmd(year, solarMonth, solarDay).getLunar().getYear();
-  // Use bundled calendar calculations: Android WebViews may omit Chinese ICU
-  // data or formatToParts. Positive lunar months exclude the leap month.
-  for (let candidate = lunarYear; candidate < lunarYear + 8; candidate++) {
-    const regularMonth = LunarYear.fromYear(candidate).getMonth(month);
-    if (!regularMonth || regularMonth.getDayCount() < day) continue;
-    const result = Lunar.fromYmd(candidate, month, day).getSolar().toYmd();
-    if (result >= now) return result;
-  }
-  throw new Error("无法计算下一次农历生日");
 }
 
 const postClock = new Intl.DateTimeFormat("zh-CN", {

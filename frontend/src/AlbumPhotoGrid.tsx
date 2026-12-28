@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -116,7 +116,7 @@ function PhotoTile({
   );
 }
 
-export default function AlbumPhotoGrid({
+function AlbumPhotoGrid({
   photos,
   coverId,
   sortable,
@@ -258,3 +258,5 @@ export default function AlbumPhotoGrid({
     </>
   );
 }
+
+export default memo(AlbumPhotoGrid);

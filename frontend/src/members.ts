@@ -32,7 +32,15 @@ export function useMemberDirectory(user: string | null) {
       controller = next;
       void request<Member[]>("/auth/members", { signal: next.signal })
         .then((rows) => {
-          if (!next.signal.aborted && Array.isArray(rows)) setMembers(rows);
+          if (next.signal.aborted || !Array.isArray(rows)) return;
+          setMembers((previous) =>
+            previous.length === rows.length &&
+            previous.every(
+              ({ id, name }, i) => id === rows[i].id && name === rows[i].name,
+            )
+              ? previous
+              : rows,
+          );
         })
         .catch(() => {});
     }

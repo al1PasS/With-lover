@@ -5,7 +5,7 @@ import CoverCaption from "./CoverCaption";
 import { ChristmasInvite, ChristmasPage, isChristmasSeason } from "./Christmas";
 import ConfirmAction from "./ConfirmAction";
 import PostInteractions from "./PostInteractions";
-import TimelineFeed, { type TimelineCache } from "./TimelineFeed";
+import TimelineFeed, { TimelineFilters, type TimelineCache } from "./TimelineFeed";
 import {
   Members,
   demoIdentity,
@@ -14,23 +14,25 @@ import {
 } from "./members";
 import { PushSettings, clearAppNotifications } from "./push";
 import { postTime } from "./dates";
-import ProfileSettings from "./ProfileSettings";
 import { PlaceCard } from "./Places";
 import { MusicPanel, MusicToggle, useBackgroundMusic } from "./Music";
 import { ActivityCenter, demoActivity } from "./Activity";
 import {
   couple,
-  occurrence,
   anniversaryLabel,
-  anniversaryDays,
+  useAnniversaryDates,
 } from "./profile";
 import {
   lazy,
+  memo,
+  useCallback,
+  useMemo,
   Suspense,
   useEffect,
   useRef,
   useState,
   type ChangeEvent,
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -42,7 +44,7 @@ import {
   useLocation,
   type LinkProps,
 } from "react-router-dom";
-import { Glass, TabBar } from "glisse";
+import { loadControls, useGlass } from "./useGlass";
 import {
   Heart,
   House,
@@ -58,7 +60,6 @@ import {
   CalendarBlank,
   LockSimple,
   X,
-  MagnifyingGlass,
   SignOut,
   Gear,
   Trash,
@@ -79,7 +80,7 @@ import {
 } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { demoMemories, demoAnniversaries } from "./demo";
-import { nextLunarBirthday, today } from "./dates";
+import { today } from "./dates";
 import type { components, paths } from "./api/schema";
 import { request, resetCsrf } from "./api/client";
 import {
@@ -90,7 +91,7 @@ import {
   type Place,
   type PrivacyPolicy,
 } from "./types";
-import { RecordsPage, VisitorGate, WishesPage } from "./LittleWorld";
+import { VisitorGate } from "./PageIntro";
 import {
   MAX_IMAGE_MB,
   PHOTO_ACCEPT,
@@ -103,6 +104,13 @@ type RecentMemory = components["schemas"]["RecentMemory"];
 type MemoryNeighbors =
   paths["/memories/{id}/neighbors"]["get"]["responses"][200]["content"]["application/json"];
 
+const ProfileSettings = lazy(() => import("./ProfileSettings"));
+const RecordsPage = lazy(() =>
+  import("./LittleWorld").then(({ RecordsPage }) => ({ default: RecordsPage })),
+);
+const WishesPage = lazy(() =>
+  import("./LittleWorld").then(({ WishesPage }) => ({ default: WishesPage })),
+);
 const Arcade = lazy(() => import("./games/Arcade"));
 const AlbumsPage = lazy(() => import("./Albums"));
 
@@ -120,6 +128,57 @@ function TabLink({ href, ...props }: Omit<LinkProps, "to"> & { href: string }) {
   return <Link {...props} to={href} />;
 }
 
+const HeaderSurface = memo(function HeaderSurface({ ready }: { ready: boolean }) {
+  const { glass } = useGlass(loadControls, ready, 350);
+  return glass ? (
+    <glass.Glass variant="regular" className="glass-header-surface" aria-hidden />
+  ) : (
+    <div className="glass-header-surface glass-lite" aria-hidden />
+  );
+});
+
+const MobileNavigation = memo(function MobileNavigation({ ready }: { ready: boolean }) {
+  const { pathname } = useLocation();
+  const [screen] = useState(() => matchMedia("(max-width: 767px)"));
+  const [mobile, setMobile] = useState(screen.matches);
+  useEffect(() => {
+    const resize = () => setMobile(screen.matches);
+    screen.addListener(resize);
+    return () => screen.removeListener(resize);
+  }, [screen]);
+  const { glass, keepFallback } = useGlass(loadControls, ready && mobile);
+  if (!mobile) return null;
+  const index = mobileNav.findIndex(({ href }) =>
+    matchPath({ path: href, end: href === "/" }, pathname),
+  );
+  if (glass) return (
+    <glass.TabBar
+      className="mobile-nav"
+      aria-label="手机导航"
+      items={mobileNav}
+      value={mobileNav[index]?.value ?? null}
+      link={TabLink}
+    />
+  );
+  return (
+    <nav
+      className="mobile-nav glass-lite"
+      aria-label="手机导航"
+      style={{ "--lg-tabs": mobileNav.length, "--selected": index } as CSSProperties}
+      onFocusCapture={keepFallback}
+      onPointerDownCapture={keepFallback}
+    >
+      {index >= 0 && <span className="nav-selection" aria-hidden />}
+      {mobileNav.map(({ href, label, icon }, i) => (
+        <Link key={href} to={href} aria-current={i === index ? "page" : undefined}>
+          {icon}
+          <span>{label}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+});
+
 const privacyModules = [
   ["home", "首页", "封面、相恋天数和首页内容"],
   ["timeline", "时光", "仅展示逐条标记为公开的摘要"],
@@ -131,12 +190,14 @@ const demo = import.meta.env.VITE_DEMO !== "false";
 function LoadingBlock({ className = "" }: { className?: string }) {
   return <span className={`loading-block ${className}`} aria-hidden="true" />;
 }
-function isBlankMemoryImage(image: HTMLImageElement) {
+async function isBlankMemoryImage(image: HTMLImageElement) {
   const src = image.getAttribute("src") ?? "";
   if (!/^(data:image\/(webp|png);base64,|\/api\/v1\/(public\/)?memories\/[^/]+\/thumbnail)/.test(src))
     return false;
   if (image.naturalWidth * image.naturalHeight > 1800 * 1800) return false;
   try {
+    await image.decode?.();
+    if (!image.isConnected || image.getAttribute("src") !== src) return false;
     return isTransparentPhoto(image);
   } catch {
     // Keep the image visible if the browser cannot read canvas pixels.
@@ -172,11 +233,68 @@ function MemoryThumbnail({ src, title }: { src: string; title: string }) {
       alt={title}
       loading="lazy"
       decoding="async"
-      onLoad={(event) => setBlank(isBlankMemoryImage(event.currentTarget))}
+      onLoad={(event) =>
+        void isBlankMemoryImage(event.currentTarget).then(setBlank)
+      }
       onError={() => setFailed(true)}
     />
   );
 }
+
+const MemoryCard = memo(function MemoryCard({
+  m,
+  author,
+  onOpen,
+}: {
+  m: Memory | RecentMemory;
+  author: string | null;
+  onOpen: (memory: Memory | RecentMemory) => void;
+}) {
+  const isPreview = "summary" in m;
+  const image = isPreview ? m.thumbnail : m.image;
+  const open = () => onOpen(m);
+  return (
+    <article className="memory-card">
+      <button className="photo-button" onClick={open}>
+        {image ? (
+          <MemoryThumbnail key={image} src={image} title={m.title} />
+        ) : (
+          <div className="no-photo">
+            <Notebook size={44} />
+            <span>文字也能留住一刻</span>
+          </div>
+        )}
+      </button>
+      <div className="memory-copy">
+        <div className="meta">
+          <span>{m.date.replace(/-/g, ".")}</span>
+          {author && <span>{author}</span>}
+          {author && m.publishedAt && (
+            <time dateTime={m.publishedAt} title="发布时间">
+              {postTime(m.publishedAt)}
+            </time>
+          )}
+        </div>
+        <button className="text-title" onClick={open}>
+          {m.title}
+        </button>
+        <p>{isPreview ? m.summary : m.publicSummary || m.body}</p>
+        <div className="card-bottom">
+          <span className="tag">{m.tag}</span>
+          {author && m.published && (
+            <button
+              className="memory-discuss"
+              onClick={open}
+              aria-label={`查看${m.title}的点赞和评论`}
+            >
+              <ChatCircleDots size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+});
 
 function MemoryDetailPhoto({
   src,
@@ -197,9 +315,12 @@ function MemoryDetailPhoto({
   return (
     <img
       className="detail-photo"
+      decoding="async"
       src={src}
       alt={title}
-      onLoad={(event) => setBlank(isBlankMemoryImage(event.currentTarget))}
+      onLoad={(event) =>
+        void isBlankMemoryImage(event.currentTarget).then(setBlank)
+      }
     />
   );
 }
@@ -428,13 +549,20 @@ export default function App() {
     return () => window.removeEventListener("shiguang:auth-expired", expired);
   }, []);
   const [dark, setDark] = useState(
-    () => matchMedia("(prefers-color-scheme: dark)").matches,
+    () => document.documentElement.dataset.theme === "dark",
   );
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const { pathname } = location;
-  const mobileTab = mobileNav.find(({ href }) =>
-    matchPath({ path: href, end: href === "/" }, pathname),
+  const anniversaryPreview = useRef<HTMLDivElement>(null);
+  const anniversaryDates = useAnniversaryDates(
+    anniversaries,
+    pathname === "/"
+      ? 4
+      : pathname === "/anniversaries"
+        ? anniversaries.length
+        : 0,
+    pathname === "/" ? anniversaryPreview : undefined,
   );
   const christmasHome = pathname === "/" && isChristmasSeason();
   const q = params.get("q") || "",
@@ -467,16 +595,29 @@ export default function App() {
     message?: string;
   }>();
   const [activityMemoryRetry, retryActivityMemory] = useState(0);
-  const visible = memories.filter(
-    (m) => !m.deleted && (user || (m.published && m.publicVisible)),
+  const visible = useMemo(
+    () =>
+      memories.filter(
+        (m) => !m.deleted && (user || (m.published && m.publicVisible)),
+      ),
+    [memories, user],
   );
-  const filtered = visible.filter(
-    (m) =>
-      m.tag === tag &&
-      `${m.title}${user ? m.body : m.publicSummary}`.includes(q),
+  const filtered = useMemo(
+    () =>
+      demo
+        ? visible.filter(
+            (m) =>
+              m.tag === tag &&
+              (!q ||
+                `${m.title}${user ? m.body : m.publicSummary}`.includes(q)),
+          )
+        : [],
+    [visible, user, q, tag],
   );
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    const theme = dark ? "dark" : "light";
+    if (document.documentElement.dataset.theme !== theme)
+      document.documentElement.dataset.theme = theme;
   }, [dark]);
   useEffect(() => {
     setSelected(null);
@@ -732,7 +873,7 @@ export default function App() {
       setPrivacyBusy(false);
     }
   }
-  function openEdit(m: Memory | null = null) {
+  const openEdit = useCallback((m: Memory | null = null) => {
     ++memorySelection.current;
     setMemoryImageBusy(false);
     setEditing(m);
@@ -740,7 +881,7 @@ export default function App() {
     setImageData(m?.image || "");
     setFormError("");
     setModal(user ? "edit" : "login");
-  }
+  }, [user]);
   async function chooseImage(e: ChangeEvent<HTMLInputElement>) {
     const input = e.currentTarget;
     const file = input.files?.[0];
@@ -982,18 +1123,18 @@ export default function App() {
     const lunar = anniversaryLunar
       ? { month: lunarMonth, day: lunarDay }
       : undefined;
-    const item: Anniversary = {
-      id: editingAnniversary?.id || crypto.randomUUID(),
-      title: String(f.get("title")),
-      date: lunar
-        ? nextLunarBirthday(lunar.month, lunar.day)
-        : String(f.get("date")),
-      annual: Boolean(lunar) || f.get("annual") === "on",
-      lunar,
-      dateLabel: lunar ? `农历${lunarMonth}月${lunarDay}日` : undefined,
-      sortOrder: editingAnniversary?.sortOrder,
-    };
     try {
+      const item: Anniversary = {
+        id: editingAnniversary?.id || crypto.randomUUID(),
+        title: String(f.get("title")),
+        date: lunar
+          ? (await import("./lunar")).nextLunarBirthday(lunar.month, lunar.day)
+          : String(f.get("date")),
+        annual: Boolean(lunar) || f.get("annual") === "on",
+        lunar,
+        dateLabel: lunar ? `农历${lunarMonth}月${lunarDay}日` : undefined,
+        sortOrder: editingAnniversary?.sortOrder,
+      };
       // `dateLabel` and `sortOrder` are presentation state. Keep the API payload
       // limited to the editable anniversary fields.
       const { dateLabel: _dateLabel, sortOrder: _sortOrder, ...payload } = item;
@@ -1182,12 +1323,15 @@ export default function App() {
       {action}
     </div>
   );
-  function showTimelineMemory(id: string) {
-    const next = new URLSearchParams(params);
-    next.set("memory", id);
-    next.delete("activity");
-    setParams(next, { replace: true, preventScrollReset: true });
-  }
+  const showTimelineMemory = useCallback(
+    (id: string) => {
+      const next = new URLSearchParams(params);
+      next.set("memory", id);
+      next.delete("activity");
+      setParams(next, { replace: true, preventScrollReset: true });
+    },
+    [params, setParams],
+  );
   function closeMemory() {
     neighborRequest.current?.abort();
     neighborRequest.current = null;
@@ -1235,54 +1379,22 @@ export default function App() {
     else setSelected(visible[next]);
   }
 
+  const openCard = useCallback(
+    (m: Memory | RecentMemory) => {
+      if (!("summary" in m)) setSelected(m);
+      else if (pathname === "/timeline") showTimelineMemory(m.id);
+      else setHomeMemoryId(m.id);
+    },
+    [pathname, showTimelineMemory],
+  );
   function card(m: Memory | RecentMemory) {
-    const isPreview = "summary" in m;
-    const image = isPreview ? m.thumbnail : m.image;
-    const open = () => {
-      if (isPreview && pathname === "/timeline") showTimelineMemory(m.id);
-      else if (isPreview) setHomeMemoryId(m.id);
-      else setSelected(m);
-    };
     return (
-      <article className="memory-card" key={m.id}>
-        <button className="photo-button" onClick={open}>
-          {image ? (
-            <MemoryThumbnail key={image} src={image} title={m.title} />
-          ) : (
-            <div className="no-photo">
-              <Notebook size={44} />
-              <span>文字也能留住一刻</span>
-            </div>
-          )}
-        </button>
-        <div className="memory-copy">
-          <div className="meta">
-            <span>{m.date.replace(/-/g, ".")}</span>
-            {user && <span>{memoryAuthor(m)}</span>}
-            {user && m.publishedAt && (
-              <time dateTime={m.publishedAt} title="发布时间">
-                {postTime(m.publishedAt)}
-              </time>
-            )}
-          </div>
-          <button className="text-title" onClick={open}>
-            {m.title}
-          </button>
-          <p>{isPreview ? m.summary : m.publicSummary || m.body}</p>
-          <div className="card-bottom">
-            <span className="tag">{m.tag}</span>
-            {user && m.published && (
-              <button
-                className="memory-discuss"
-                onClick={open}
-                aria-label={`查看${m.title}的点赞和评论`}
-              >
-                <ChatCircleDots size={18} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        </div>
-      </article>
+      <MemoryCard
+        key={m.id}
+        m={m}
+        author={user ? memoryAuthor(m) : null}
+        onOpen={openCard}
+      />
     );
   }
   const emptyTimeline = (
@@ -1295,7 +1407,7 @@ export default function App() {
   return (
     <Members.Provider value={members}>
       <header className="site-header">
-        <Glass variant="regular" className="glass-header-surface" aria-hidden />
+        <HeaderSurface ready={loaded} />
         <Link to="/" className="brand">
           <span className="brand-icon">
             <Heart weight="fill" />
@@ -1434,7 +1546,7 @@ export default function App() {
                         只要身边是你，就都值得收藏。
                       </p>
                       <div className="hero-buttons">
-                        <RecordMomentButton onClick={() => openEdit()} />
+                        <RecordMomentButton onRecord={openEdit} />
                         <Link className="subtle-link" to="/timeline">
                           翻翻我们的故事
                           <ArrowRight size={17} />
@@ -1565,7 +1677,7 @@ export default function App() {
                       </div>
                     </section>
                     <aside>
-                      <div className="anniversary-paper">
+                      <div className="anniversary-paper" ref={anniversaryPreview}>
                         <div className="paper-heading">
                           <CalendarBlank size={21} />
                           <h2>值得记住的日子</h2>
@@ -1576,8 +1688,7 @@ export default function App() {
                         {anniversariesLoading ? (
                           <AnniversaryLoadingRows />
                         ) : (
-                          anniversaries.slice(0, 4).map((a) => {
-                            const d = anniversaryDays(a);
+                          anniversaryDates.map(({ item: a, timing, placeholder }) => {
                             return (
                               <div
                                 className="anniversary-row"
@@ -1589,8 +1700,9 @@ export default function App() {
                                   <small>{anniversaryLabel(a)}</small>
                                 </div>
                                 <span>
-                                  {d.kind === "countdown" ? "还有 " : "已经 "}
-                                  <b>{d.days}</b> 天
+                                  {timing ? (
+                                    <>{timing.label} <b>{timing.days}</b> 天</>
+                                  ) : placeholder}
                                 </span>
                               </div>
                             );
@@ -1645,28 +1757,7 @@ export default function App() {
                       </button>
                     ) : undefined,
                   )}
-                  <div className="filter-bar">
-                    <div className="filter-tabs">
-                      {["烟火日常", "小小幸福"].map((t) => (
-                        <button
-                          className={tag === t ? "active" : ""}
-                          key={t}
-                          onClick={() => setParams({ q, tag: t })}
-                        >
-                          {t}
-                        </button>
-                      ))}
-                    </div>
-                    <label className="search">
-                      <MagnifyingGlass />
-                      <input
-                        aria-label="搜索回忆"
-                        placeholder="找找某一段回忆…"
-                        value={q}
-                        onChange={(e) => setParams({ q: e.target.value, tag })}
-                      />
-                    </label>
-                  </div>
+                  <TimelineFilters query={q} tag={tag} />
                   {demo ? (
                     filtered.length ? (
                       <div className="timeline-grid">{filtered.map(card)}</div>
@@ -1710,11 +1801,13 @@ export default function App() {
               </Suspense>
             )}
             {pathname === "/records" && (
-              <RecordsPage
-                key={String(Boolean(user))}
-                user={user}
-                onLogin={() => setModal("login")}
-              />
+              <Suspense fallback={<div className="skeleton" aria-label="正在打开记录盒" />}>
+                <RecordsPage
+                  key={String(Boolean(user))}
+                  user={user}
+                  onLogin={() => setModal("login")}
+                />
+              </Suspense>
             )}
             {(pathname === "/play" || pathname.startsWith("/play/")) && (
               user ? (
@@ -1726,11 +1819,13 @@ export default function App() {
               )
             )}
             {pathname === "/wishes" && (
-              <WishesPage
-                key={String(Boolean(user))}
-                user={user}
-                onLogin={() => setModal("login")}
-              />
+              <Suspense fallback={<div className="skeleton" aria-label="正在打开愿望单" />}>
+                <WishesPage
+                  key={String(Boolean(user))}
+                  user={user}
+                  onLogin={() => setModal("login")}
+                />
+              </Suspense>
             )}
             {pathname === "/places" &&
               (user || visitorCanView(privacy, "places") ? (
@@ -1808,8 +1903,7 @@ export default function App() {
                     {anniversariesLoading ? (
                       <AnniversaryLoadingCards />
                     ) : (
-                      anniversaries.map((a, index) => {
-                        const d = anniversaryDays(a);
+                      anniversaryDates.map(({ item: a, timing, placeholder }, index) => {
                         return (
                           <article
                             className="anniversary-paper"
@@ -1827,18 +1921,20 @@ export default function App() {
                               {a.annual && (
                                 <span className="anniv-tag">每年纪念</span>
                               )}
-                              {a.lunar && (
+                              {a.lunar && timing && (
                                 <span className="next-lunar-date">
-                                  下次公历日期：{occurrence(a)}
+                                  下次公历日期：{timing.date}
                                 </span>
                               )}
                             </p>
                             <div className="anniv-days">
-                              <span>
-                                {d.kind === "countdown" ? "还有" : "已经"}
-                              </span>
-                              <strong>{d.days}</strong>
-                              <span>天</span>
+                              {timing ? (
+                                <>
+                                  <span>{timing.label}</span>
+                                  <strong>{timing.days}</strong>
+                                  <span>天</span>
+                                </>
+                              ) : placeholder}
                             </div>
                             {user && (
                               <div
@@ -1929,28 +2025,30 @@ export default function App() {
                         ? "当前为演示管理，内容只保存在这个浏览器。"
                         : "双人共同维护；新记录默认私密。"}
                     </div>
-                    <ProfileSettings
-                      user={user}
-                      onSaved={async (nickname, loginRequired, username) => {
-                        if (loginRequired) {
-                          music.stop();
-                          clearAppNotifications();
-                          setLoginUsername(username);
-                          setLoginHint(
-                            "个人信息已更新，请使用更新后的账号信息重新登录。",
-                          );
-                          await load();
-                          setNotice("账号已更新，请使用新的登录信息重新登录");
-                          setFormError("");
-                          setModal("login");
-                        } else {
-                          setUser(nickname);
-                          setNotice("个人信息已保存");
-                        }
-                      }}
-                    />
-                    <PushSettings />
-                    <MusicPanel music={music} />
+                    <Suspense fallback={<div className="skeleton" aria-label="正在打开设置" />}>
+                      <ProfileSettings
+                        user={user}
+                        onSaved={async (nickname, loginRequired, username) => {
+                          if (loginRequired) {
+                            music.stop();
+                            clearAppNotifications();
+                            setLoginUsername(username);
+                            setLoginHint(
+                              "个人信息已更新，请使用更新后的账号信息重新登录。",
+                            );
+                            await load();
+                            setNotice("账号已更新，请使用新的登录信息重新登录");
+                            setFormError("");
+                            setModal("login");
+                          } else {
+                            setUser(nickname);
+                            setNotice("个人信息已保存");
+                          }
+                        }}
+                      />
+                      <PushSettings />
+                      <MusicPanel music={music} />
+                    </Suspense>
                     {userRole === "ADMIN" && (
                       <section
                         className="privacy-panel"
@@ -2137,13 +2235,7 @@ export default function App() {
           苏ICP备2026086858号-1
         </a>
       </footer>
-      <TabBar
-        className="mobile-nav"
-        aria-label="手机导航"
-        items={mobileNav}
-        value={mobileTab?.value ?? null}
-        link={TabLink}
-      />
+      <MobileNavigation ready={loaded} />
       {notice && (
         <div className="toast" role="status">
           <Check />

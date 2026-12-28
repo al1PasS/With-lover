@@ -1,4 +1,11 @@
-import type { PhotoResult } from "./memoryPhoto.worker";
+import {
+  MAX_PIXELS,
+  MAX_COMPRESSED_BYTES,
+  photoDimensions,
+  renderPhoto,
+  type PhotoOptions,
+} from "./photoRender";
+import type { PhotoInput, PhotoResult } from "./memoryPhoto.worker";
 
 export const MAX_IMAGE_MB = 50;
 export const MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024;
@@ -6,8 +13,6 @@ export const PHOTO_ACCEPT = "image/*,.heic,.heif";
 export const PHOTO_SIZE_ERROR = `单张照片不能超过 ${MAX_IMAGE_MB} MB`;
 
 const HEIF_BRANDS = /^(mif1|msf1|hei[cxms]|hev[cxms])$/;
-const MAX_PIXELS = 50_000_000;
-const MAX_COMPRESSED_BYTES = 1_500_000;
 
 export class ImageReadError extends Error {}
 
@@ -55,11 +60,27 @@ async function decodePhoto(file: File, useBitmap = true) {
 // non-transparent pixel is valid. Only read same-origin or local image data.
 export function isTransparentPhoto(image: HTMLImageElement) {
   const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
+  canvas.width = canvas.height = 1;
   try {
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) throw new ImageReadError("无法检查照片，请重新选择");
+    // An opaque sample proves the image is visible. A transparent sample
+    // proves nothing: check every pixel before flagging sparse images.
+    const { naturalWidth: width, naturalHeight: height } = image;
+    context.drawImage(
+      image,
+      Math.floor(width / 2),
+      Math.floor(height / 2),
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+    );
+    if (context.getImageData(0, 0, 1, 1).data[3]) return false;
+    canvas.width = width;
+    canvas.height = height;
     context.drawImage(image, 0, 0);
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
     for (let i = 3; i < data.length; i += 4) if (data[i] !== 0) return false;
@@ -77,50 +98,6 @@ export function isTransparentPhoto(image: HTMLImageElement) {
   }
 }
 
-function canvasBlob(canvas: HTMLCanvasElement, type: string, quality: number) {
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error("无法压缩这张照片"));
-      },
-      type,
-      quality / 100,
-    );
-  });
-}
-
-async function encodePhoto(
-  canvas: HTMLCanvasElement,
-  context: CanvasRenderingContext2D,
-  quality: number,
-  preserveTransparency: boolean,
-) {
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-  if (preserveTransparency) {
-    for (let i = 3; i < pixels.data.length; i += 4) {
-      // Browsers without WebP encoding return PNG, which also preserves alpha.
-      if (pixels.data[i] < 255)
-        return canvasBlob(canvas, "image/webp", quality);
-    }
-  }
-  try {
-    const { default: encode } = await import("@jsquash/jpeg/encode.js");
-    return new Blob([await encode(pixels, { quality })], {
-      type: "image/jpeg",
-    });
-  } catch {
-    return canvasBlob(canvas, "image/jpeg", quality);
-  }
-}
-
-type PhotoOptions = {
-  maxSide?: number;
-  quality?: number;
-  panorama?: boolean;
-  preserveTransparency?: boolean;
-};
-
 function checkFile(file: File) {
   if (!file.size) throw new ImageReadError("这张照片是空文件");
   if (file.size > MAX_IMAGE_BYTES) throw new Error(PHOTO_SIZE_ERROR);
@@ -128,7 +105,30 @@ function checkFile(file: File) {
 
 export async function preparePhoto(file: File, options: PhotoOptions = {}) {
   checkFile(file);
-  return renderPhoto(await decodePhoto(file), options);
+  const source = await decodePhoto(file);
+  if (
+    "close" in source &&
+    typeof OffscreenCanvas !== "undefined" &&
+    typeof Worker !== "undefined"
+  ) {
+    // Reject invalid dimensions before transferring a potentially large bitmap.
+    try {
+      photoDimensions(source, options.panorama);
+    } catch (error) {
+      source.close();
+      throw error;
+    }
+    // Transfer ownership without copying the decoded photo (including HEIC).
+    // Only decode again if a worker took the bitmap but could not render it.
+    try {
+      const result = await runConverter({ source, options });
+      if ("photo" in result) return result.photo;
+    } catch {
+      // Older WebViews can expose OffscreenCanvas but lack module workers.
+    }
+    if (!source.width) return renderPhoto(await decodePhoto(file), options);
+  }
+  return renderPhoto(source, options);
 }
 
 const conversionErrors = {
@@ -138,7 +138,7 @@ const conversionErrors = {
   decode: "无法读取这张照片，请检查文件是否完整，或换一张再试。",
 };
 
-async function convertWithoutCanvas(file: File, maxSide: number) {
+async function runConverter(input: PhotoInput) {
   let worker: Worker | undefined;
   let timeout: number | undefined;
   try {
@@ -146,21 +146,32 @@ async function convertWithoutCanvas(file: File, maxSide: number) {
       type: "module",
     });
     const converter = worker;
-    const result = await new Promise<PhotoResult>((resolve, reject) => {
+    return await new Promise<PhotoResult>((resolve, reject) => {
       timeout = window.setTimeout(
         () => reject(new ImageReadError("照片处理超时，请稍后重试。")),
         45000,
       );
-      converter.onerror = converter.onmessageerror = () =>
+      converter.onerror = converter.onmessageerror = (event: Event) => {
+        event.preventDefault();
         reject(new ImageReadError(conversionErrors.decode));
+      };
       converter.onmessage = (event: MessageEvent<PhotoResult>) =>
         resolve(event.data);
-      converter.postMessage({
-        file,
-        maxSide,
-        maxPixels: MAX_PIXELS,
-        maxBytes: MAX_COMPRESSED_BYTES,
-      });
+      converter.postMessage(input, "source" in input ? [input.source] : []);
+    });
+  } finally {
+    window.clearTimeout(timeout);
+    worker?.terminate();
+  }
+}
+
+async function convertWithoutCanvas(file: File, maxSide: number) {
+  try {
+    const result = await runConverter({
+      file,
+      maxSide,
+      maxPixels: MAX_PIXELS,
+      maxBytes: MAX_COMPRESSED_BYTES,
     });
     if ("error" in result)
       throw new ImageReadError(conversionErrors[result.error]);
@@ -171,9 +182,6 @@ async function convertWithoutCanvas(file: File, maxSide: number) {
   } catch (error) {
     if (error instanceof ImageReadError) throw error;
     throw new ImageReadError(conversionErrors.decode);
-  } finally {
-    window.clearTimeout(timeout);
-    worker?.terminate();
   }
 }
 
@@ -182,10 +190,9 @@ export async function prepareMemoryPhoto(file: File, maxSide: number) {
   const options = { maxSide, preserveTransparency: true };
   try {
     for (const useBitmap of [true, false]) {
-      const photo = await renderPhoto(
-        await decodePhoto(file, useBitmap),
-        options,
-      );
+      const photo = useBitmap
+        ? await preparePhoto(file, options)
+        : await renderPhoto(await decodePhoto(file, false), options);
       if (photo.type === "image/jpeg") return photo;
       const preview = await loadImage(photo);
       if (!isTransparentPhoto(preview)) return photo;
@@ -194,59 +201,6 @@ export async function prepareMemoryPhoto(file: File, maxSide: number) {
     // A browser decoder or canvas may throw instead of returning empty pixels.
   }
   return convertWithoutCanvas(file, maxSide);
-}
-
-async function renderPhoto(
-  source: ImageBitmap | HTMLImageElement,
-  {
-    maxSide = 1800,
-    quality = 86,
-    panorama = false,
-    preserveTransparency = false,
-  }: PhotoOptions,
-): Promise<Blob> {
-  const canvas = document.createElement("canvas");
-  try {
-    const width = "naturalWidth" in source ? source.naturalWidth : source.width;
-    const height =
-      "naturalHeight" in source ? source.naturalHeight : source.height;
-    if (!width || !height || width * height > MAX_PIXELS)
-      throw new Error("照片分辨率过大，请缩小后再试");
-    const ratio = width / height;
-    if (panorama && (ratio < 6 || ratio > 8))
-      throw new Error("长卷比例需要在 6:1 至 8:1 之间，推荐使用 7:1");
-
-    const context = canvas.getContext("2d", { alpha: preserveTransparency });
-    if (!context) throw new Error("无法准备照片");
-    let scale = Math.min(1, maxSide / Math.max(width, height));
-    for (let attempt = 0; attempt < 5; attempt++) {
-      canvas.width = Math.max(1, Math.round(width * scale));
-      canvas.height = Math.max(1, Math.round(height * scale));
-      if (panorama)
-        canvas.height = Math.min(
-          Math.floor(canvas.width / 6),
-          Math.max(Math.ceil(canvas.width / 8), canvas.height),
-        );
-      context.imageSmoothingQuality = "high";
-      if (!preserveTransparency) {
-        context.fillStyle = "#fff";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-      }
-      context.drawImage(source, 0, 0, canvas.width, canvas.height);
-      const blob = await encodePhoto(
-        canvas,
-        context,
-        quality,
-        preserveTransparency,
-      );
-      if (blob.size > 0 && blob.size <= MAX_COMPRESSED_BYTES) return blob;
-      scale *= 0.75;
-    }
-    throw new Error("无法将照片压缩到上传大小，请换一张再试");
-  } finally {
-    if ("close" in source) source.close();
-    canvas.width = canvas.height = 1;
-  }
 }
 
 export function photoDataUrl(blob: Blob): Promise<string> {

@@ -152,6 +152,13 @@ test("mobile import recovers from silent canvas failure for each supported forma
     const webp = canvas.toDataURL("image/webp");
     // Both ImageBitmap and HTMLImageElement draw without throwing,
     // but neither writes any pixels into the upload canvas.
+    // Simulate a WebView without transferable bitmaps. The recovery worker
+    // must still receive the original file when both DOM draws fail.
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args: unknown[]) {
+      if (message.source instanceof ImageBitmap) throw new Error("transfer unavailable");
+      return Reflect.apply(send, this, [message, ...args]);
+    };
     CanvasRenderingContext2D.prototype.drawImage = () => {};
     return [jpeg, png, webp];
   });
